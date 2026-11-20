@@ -1,0 +1,355 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+
+import worker from '../worker/index';
+import type { Env } from '../worker/types';
+
+type ParametersArray = unknown[];
+
+function createD1Adapter(databasePath: string) {
+  const database = new DatabaseSync(databasePath);
+
+  const wrap = (sql: string, params: ParametersArray = []) => ({
+    isQuery: /^\s*(select|with|pragma)/i.test(sql),
+    bind(...values: unknown[]) {
+      return wrap(sql, values);
+    },
+    async first<T>(column?: string) {
+      const row = database.prepare(sql).get(...params) as
+        | Record<string, unknown>
+        | undefined;
+      if (!row) return null;
+      if (column) return row[column] as T;
+      return row as T;
+    },
+    async all<T>() {
+      return {
+        success: true,
+        results: database.prepare(sql).all(...params) as T[],
+        meta: {},
+      };
+    },
+    async run<T>() {
+      const result = database.prepare(sql).run(...params);
+      return {
+        success: true,
+        results: [] as T[],
+        meta: {
+          changes: Number(result.changes),
+          last_row_id: Number(result.lastInsertRowid),
+        },
+      };
+    },
+  });
+
+  return {
+    exec(sql: string) {
+      database.exec(sql);
+    },
+    prepare(sql: string) {
+      return wrap(sql);
+    },
+    async batch(
+      statements: Array<{
+        isQuery: boolean;
+        all(): Promise<unknown>;
+        run(): Promise<unknown>;
+      }>,
+    ) {
+      const results = [];
+      for (const statement of statements) {
+        results.push(
+          statement.isQuery
+            ? await statement.all()
+            : await statement.run(),
+        );
+      }
+      return results;
+    },
+  };
+}
+
+function createR2Adapter() {
+  const objects = new Map<
+    string,
+    {
+      body: Uint8Array;
+      contentType: string;
+    }
+  >();
+
+  return {
+    objects,
+    async put(
+      key: string,
+      value: ReadableStream | ArrayBuffer | ArrayBufferView | string | null,
+      options?: {
+        httpMetadata?: { contentType?: string };
+      },
+    ) {
+      const response = new Response(value as BodyInit | null);
+      const body = new Uint8Array(await response.arrayBuffer());
+      objects.set(key, {
+        body,
+        contentType:
+          options?.httpMetadata?.contentType ??
+          'application/octet-stream',
+      });
+      return {};
+    },
+    async get(key: string) {
+      const object = objects.get(key);
+      if (!object) return null;
+      return {
+        body: new Blob([object.body]).stream(),
+        httpEtag: '"smoke-test"',
+        size: object.body.byteLength,
+        httpMetadata: {
+          contentType: object.contentType,
+        },
+      };
+    },
+    async delete(key: string) {
+      objects.delete(key);
+    },
+  };
+}
+
+async function jsonResponse(response: Response) {
+  return (await response.json()) as {
+    success: boolean;
+    data: any;
+    message: string;
+  };
+}
+
+async function main() {
+  const dbPath = ':memory:';
+  const db = createD1Adapter(dbPath);
+  const migration = fs.readFileSync(
+    new URL('../migrations/0001_init.sql', import.meta.url),
+    'utf8',
+  );
+  db.exec(migration);
+
+  const media = createR2Adapter();
+  const assets = {
+    async fetch() {
+      return new Response('asset', { status: 200 });
+    },
+  };
+
+  const env = {
+    DB: db,
+    MEDIA: media,
+    ASSETS: assets,
+    MEDIA_BASE_URL: '',
+    PUBLIC_SITE_URL: 'https://mkrro.com',
+    ADMIN_BOOTSTRAP_USERNAME: 'admin',
+    ADMIN_BOOTSTRAP_PASSWORD: 'smoke-test-password',
+    VIEW_HASH_SECRET: 'smoke-test-view-secret',
+  } as unknown as Env;
+
+  const context = {
+    waitUntil() {},
+    passThroughOnException() {},
+  };
+
+  const request = (
+    path: string,
+    init: RequestInit = {},
+  ) =>
+    worker.fetch(
+      new Request(`http://localhost${path}`, init),
+      env,
+      context,
+    );
+
+  const health = await request('/api/health');
+  assert.equal(health.status, 200);
+  assert.equal(
+    health.headers.get('x-content-type-options'),
+    'nosniff',
+  );
+
+  const defaultsResponse = await request('/api/homepage-copy');
+  const defaults = await jsonResponse(defaultsResponse);
+  assert.equal(defaults.data.heroMainTitle, '鹿野');
+
+  const loginResponse = await request('/api/admin/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: 'admin',
+      password: 'smoke-test-password',
+    }),
+  });
+  assert.equal(loginResponse.status, 200);
+  const cookie = loginResponse.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie);
+
+  const adminHeaders = {
+    cookie: cookie!,
+    origin: 'http://localhost',
+  };
+
+  const statusResponse = await request('/api/admin/status', {
+    headers: adminHeaders,
+  });
+  const status = await jsonResponse(statusResponse);
+  assert.equal(status.data.isLoggedIn, true);
+
+  const mediaForm = new FormData();
+  mediaForm.append(
+    'file',
+    new File([new Uint8Array([137, 80, 78, 71])], 'cover.png', {
+      type: 'image/png',
+    }),
+  );
+  const uploadResponse = await request('/api/admin/media', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: mediaForm,
+  });
+  const upload = await jsonResponse(uploadResponse);
+  assert.equal(uploadResponse.status, 201);
+  assert.match(upload.data.url, /^\/media\//);
+
+  const categoryResponse = await request('/api/admin/categories', {
+    method: 'POST',
+    headers: {
+      ...adminHeaders,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      nameZh: '城市之影',
+      nameEn: 'City Shadows',
+      description: '城市摄影分类',
+      coverUrl: upload.data.url,
+      mediaType: 'image',
+      sortOrder: 1,
+    }),
+  });
+  const category = await jsonResponse(categoryResponse);
+  assert.equal(categoryResponse.status, 201);
+
+  const seriesResponse = await request('/api/admin/series', {
+    method: 'POST',
+    headers: {
+      ...adminHeaders,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      titleZh: '夜行',
+      titleEn: 'Night Walk',
+      description: '夜色中的城市',
+      coverUrl: upload.data.url,
+      mediaType: 'image',
+      sortOrder: 1,
+      isFeatured: true,
+    }),
+  });
+  const series = await jsonResponse(seriesResponse);
+  assert.equal(seriesResponse.status, 201);
+
+  const artworkResponse = await request('/api/admin/artworks', {
+    method: 'POST',
+    headers: {
+      ...adminHeaders,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      title: '午夜街角',
+      description: '测试作品',
+      imageUrl: upload.data.url,
+      mediaType: 'image',
+      width: 1600,
+      height: 1067,
+      categoryId: category.data.id,
+      seriesId: series.data.id,
+      location: '上海',
+      latitude: 31.2304,
+      longitude: 121.4737,
+    }),
+  });
+  const artwork = await jsonResponse(artworkResponse);
+  assert.equal(artworkResponse.status, 201);
+
+  const sitemapResponse = await request('/sitemap.xml');
+  assert.equal(sitemapResponse.status, 200);
+  const sitemap = await sitemapResponse.text();
+  assert.match(sitemap, /https:\/\/mkrro\.com\/series\//);
+  assert.match(sitemap, /https:\/\/mkrro\.com\/category\//);
+
+  const publicArtworks = await request('/api/artworks?limit=10');
+  const artworks = await jsonResponse(publicArtworks);
+  assert.equal(artworks.data.items.length, 1);
+  assert.equal(artworks.data.items[0].title, '午夜街角');
+
+  const updatedCopy = await request('/api/admin/homepage-copy', {
+    method: 'PATCH',
+    headers: {
+      ...adminHeaders,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      heroMainTitle: '动态光影',
+    }),
+  });
+  const copy = await jsonResponse(updatedCopy);
+  assert.equal(copy.data.heroMainTitle, '动态光影');
+
+  const publicCopy = await jsonResponse(
+    await request('/api/homepage-copy'),
+  );
+  assert.equal(publicCopy.data.heroMainTitle, '动态光影');
+
+  const stats = await jsonResponse(await request('/api/stats'));
+  assert.equal(stats.data.totalArtworks, 1);
+
+  const changePasswordResponse = await request(
+    '/api/admin/change-password',
+    {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        oldPassword: 'smoke-test-password',
+        newPassword: 'smoke-test-new-password',
+      }),
+    },
+  );
+  assert.equal(changePasswordResponse.status, 200);
+
+  const logoutResponse = await request('/api/admin/logout', {
+    method: 'POST',
+    headers: adminHeaders,
+  });
+  assert.equal(logoutResponse.status, 200);
+
+  const reloginResponse = await request('/api/admin/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: 'admin',
+      password: 'smoke-test-new-password',
+    }),
+  });
+  assert.equal(reloginResponse.status, 200);
+
+  console.log('Worker smoke test passed');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

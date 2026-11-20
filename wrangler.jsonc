@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "photoblock",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-19",
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "vars": {
+    "MEDIA_BASE_URL": "",
+    "PUBLIC_SITE_URL": "https://mkrro.com",
+    "ADMIN_BOOTSTRAP_USERNAME": "admin"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "photoblock",
+      "database_id": "ec0729fc-43a4-4fab-9c9b-141ea0808131"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "photoblock-media"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

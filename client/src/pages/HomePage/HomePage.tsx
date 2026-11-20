@@ -1,0 +1,1663 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useSpring, useTransform, useInView } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Instagram, Mail, Maximize2, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { formatDuration } from '@client/src/utils/media-metadata';
+import { UniversalLink } from '@client/src/components/UniversalLink';
+import signatureImg from '@client/src/assets/signature.png';
+import Image from '@client/src/components/ui/image';
+import ImageLightbox from '@client/src/components/ImageLightbox';
+import TravelMap from '@client/src/components/TravelMap';
+import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
+import type { LightboxImage } from '@client/src/components/ImageLightbox';
+import { cn } from '@client/src/lib/utils';
+import { getFeaturedSeries, getCategoryList, getFeaturedVideos, getFeaturedImages, incrementArtworkView, getHomepageCopy, getSiteSettings, getSeriesList, getHeroSlides } from '@client/src/api/portfolio';
+import { useSiteStats } from '@client/src/hooks/useSiteStats';
+import type { Artwork, Series, Category, HomepageCopy, HeroSlide } from '@shared/api.interface';
+
+const HERO_IMAGE_URL = '/images/hero-default.svg';
+const ARTIST_IMAGE_URL = '/images/artist-default.svg';
+
+const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
+  heroMainTitle: '鹿野',
+  heroSubtitle: 'Fine Art Photography',
+  heroSlogan: '「用光影写诗，以镜头观心」',
+  signatureUrl: '',
+  heroHonors:
+    'Hasselblad Masters Finalist 2023 / Sony World Photography Awards Winner / National Geographic Contributor',
+  imageWorksEyebrow: '精选影像',
+  imageWorksTitle: '山川有灵，静默如诗',
+  imageWorksSubtitle: '用镜头捕捉稍纵即逝的光影瞬间',
+  imageSeriesEyebrow: '精选系列',
+  imageSeriesTitle: '光影长诗，按章翻阅',
+  imageSeriesSubtitle: '按主题整理的作品集，每一系列都是一段独立的叙事',
+  imageCategoriesEyebrow: '更多分类',
+  imageCategoriesTitle: '更多作品',
+  videoWorksEyebrow: '动态影像',
+  videoWorksTitle: '视频作品',
+  videoWorksSubtitle: '用镜头记录流动的时光',
+  videoSeriesEyebrow: '视频系列',
+  videoSeriesTitle: '流动叙事，按帧成诗',
+  videoSeriesSubtitle: '按主题整理的视频作品集，每一系列都是一段独立的影像记忆',
+  videoCategoriesEyebrow: '视频分类',
+  videoCategoriesTitle: '探索更多视频',
+  aboutEyebrow: '关于摄影师',
+  aboutTitle: '以光影为笔，写静默的诗',
+  aboutBody:
+    '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。',
+  aboutQuote: '摄影是时间的静默诗行。',
+  aboutQuoteAuthor: '—— Atops 鹿野',
+  aboutPortraitUrl: '',
+  bioEyebrow: '个人介绍',
+  bioTitle: '以光影为笔，写静默的诗',
+  bioBody:
+    '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。\n\n毕业于北京电影学院摄影系，作品曾发表于《国家地理》《中国摄影》等刊物，获索尼世界摄影奖、哈苏大师赛决赛等荣誉。现居北京，长期关注人与自然的关系。',
+  bioPhilosophy:
+    '我的创作哲学是「少即是多」。在繁复的世界里，寻找最本质的构图与光影。每一张照片都是一次减法——减去多余的元素，留下情感的核心。',
+  bioManifesto:
+    '我想用影像证明：静默比喧嚣更有力量，等待比追逐更接近真实。',
+  profileName: '鹿野',
+  profileStageName: 'Atops 鹿野',
+  profileBirthday: '',
+  profileLocation: '北京',
+  profileStyle: '风光 / 人像 / 街头纪实',
+  profileExpertise: '',
+  resumeExperience:
+    '2015 - 毕业于北京电影学院摄影系\n2017 - 加入国家地理青年摄影师计划\n2020 - 创立 Atops 光影工作室\n2023 - 担任某摄影大赛评委',
+  resumeAwards:
+    '2018 - 索尼世界摄影奖 风景类 入围\n2020 - 哈苏大师赛 决赛选手\n2022 - 中国摄影金像奖 提名\n2024 - IPA 国际摄影奖 荣誉奖',
+  resumeExhibitions:
+    '2019 - 《光影诗行》个展 · 北京三影堂\n2021 - 《大地沉默》群展 · 上海摄影艺术中心\n2023 - 《时间的形状》双个展 · 成都当代影像馆',
+  statsEyebrow: '数字里的旅程',
+  statsTitle: '十年光影，万里山河',
+  statsArtworksLabel: '幅作品',
+  statsSeriesLabel: '个系列',
+  statsCitiesLabel: '座城市',
+  statsCountriesLabel: '个国家',
+  ctaTitle: '让我们一起，创造美好的事物。',
+  ctaSubtitle: '无论是商业拍摄、艺术合作，还是只是想聊聊光影 —— 我都很期待与你相遇。',
+  ctaButtonText: '开始一段光影合作',
+  cooperationEyebrow: '',
+  cooperationTitle: '',
+  cooperationScope: '',
+  cooperationEmail: '',
+  cooperationWechat: '',
+  cooperationPhone: '',
+  cooperationProcess: '',
+  footerCopyright: '© 2024 Atops鹿野工作室',
+};
+
+const useHomepageCopy = (): HomepageCopy => {
+  const { data } = useQuery<HomepageCopy>({
+    queryKey: ['homepage-copy'],
+    queryFn: getHomepageCopy,
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+  return data || DEFAULT_HOMEPAGE_COPY;
+};
+
+const HONORS_DEFAULT = [
+  'Hasselblad Masters Finalist 2023',
+  'Sony World Photography Awards Winner',
+  'National Geographic Contributor',
+];
+
+/* ---------- shared variants ---------- */
+
+const fadeInUp = {
+  hidden: { opacity: 0, y: 30 },
+  visible: { opacity: 1, y: 0 },
+};
+
+const viewConfig = {
+  once: true,
+  margin: '-100px 0px',
+};
+
+/* ---------- Section Title ---------- */
+
+const SectionTitle: React.FC<{
+  eyebrow: string;
+  title?: string;
+  subTitle?: string;
+  align?: 'left' | 'center';
+}> = ({ eyebrow, title, subTitle, align = 'left' }) => (
+  <div
+    className={cn(
+      'mb-12 md:mb-16',
+      align === 'center' && 'text-center',
+    )}
+  >
+    <div
+      className={cn(
+        'flex items-center gap-4',
+        align === 'center' && 'justify-center',
+      )}
+    >
+      <span className="text-xs font-medium tracking-[0.25em] text-muted-foreground md:text-sm">
+        {eyebrow}
+      </span>
+      <span className="h-px w-10 bg-border md:w-16" />
+    </div>
+    {title && (
+      <h2 className="mt-4 text-balance font-display text-3xl font-light text-foreground sm:text-4xl md:text-6xl">
+        {title}
+        {subTitle && (
+          <span className="ml-3 text-base font-normal text-muted-foreground md:text-lg">
+            {subTitle}
+          </span>
+        )}
+      </h2>
+    )}
+  </div>
+);
+
+/* ---------- Animated Counter ---------- */
+
+const AnimatedNumber: React.FC<{ value: number; suffix?: string }> = ({
+  value,
+  suffix = '',
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-100px 0px' });
+  const spring = useSpring(0, {
+    stiffness: 30,
+    damping: 20,
+    mass: 0.5,
+  });
+  const display = useTransform(spring, (v) => {
+    const rounded = Math.round(v);
+    if (rounded >= 1000) {
+      const k = (rounded / 1000).toFixed(1);
+      // 去掉末尾的 .0 保持干净
+      return k.replace(/\.0$/, '') + 'K';
+    }
+    return rounded.toString();
+  });
+
+  useEffect(() => {
+    if (inView) {
+      spring.set(value);
+    }
+  }, [inView, value, spring]);
+
+  return (
+    <div
+      ref={ref}
+      className="font-number text-5xl font-bold text-background tracking-wide md:text-7xl"
+    >
+      <motion.span>{display}</motion.span>
+      <span className="font-number font-bold text-foreground/40">{suffix}</span>
+    </div>
+  );
+};
+
+/* ---------- Series Skeleton ---------- */
+
+const SeriesSkeleton: React.FC = () => (
+  <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
+    {[0, 1, 2].map((i: number) => (
+      <div key={i} className="aspect-[3/4] w-full animate-pulse bg-muted" />
+    ))}
+  </div>
+);
+
+/* ---------- Category Skeleton ---------- */
+
+const CategorySkeleton: React.FC = () => (
+  <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
+    {[0, 1, 2].map((i: number) => (
+      <div key={i} className="aspect-[4/3] w-full animate-pulse bg-muted" />
+    ))}
+  </div>
+);
+
+/* ---------- Hero ---------- */
+
+const AUTO_PLAY_INTERVAL = 5000;
+const FADE_DURATION = 1;
+
+const HeroSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const honors = copy.heroHonors
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const { data: slides, status: slidesStatus } = useQuery<HeroSlide[]>({
+    queryKey: ['hero-slides', 'active'],
+    queryFn: () => getHeroSlides(true),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const hasSlides = slidesStatus === 'success' && slides && slides.length > 0;
+  const activeSlides = slides || [];
+  const imageSlides = activeSlides.filter((s: HeroSlide) => s.mediaType === 'image');
+
+  // Build lightbox images from image-type slides (map to current slide index)
+  const heroLightboxImages: LightboxImage[] = hasSlides
+    ? imageSlides.map((s: HeroSlide) => ({
+        src: s.mediaUrl,
+        alt: s.title || 'Hero slide',
+        caption: s.subtitle || '',
+      }))
+    : [{ src: HERO_IMAGE_URL, alt: 'Atops 鹿野', caption: '摄影作品集' }];
+
+  // Map current carousel index → lightbox index (only image slides count in lightbox)
+  const handleOpenLightbox = useCallback(() => {
+    if (!hasSlides) {
+      setLightboxIndex(0);
+      return;
+    }
+    const currentSlide = activeSlides[currentIndex];
+    if (!currentSlide || currentSlide.mediaType !== 'image') return;
+    const lbIdx = imageSlides.findIndex(
+      (s: HeroSlide) => s.id === currentSlide.id,
+    );
+    if (lbIdx >= 0) setLightboxIndex(lbIdx);
+  }, [hasSlides, activeSlides, currentIndex, imageSlides]);
+
+  const goToSlide = useCallback((index: number) => {
+    setCurrentIndex(index);
+  }, []);
+
+  const goPrev = useCallback(() => {
+    setCurrentIndex((prev) =>
+      prev === 0 ? activeSlides.length - 1 : prev - 1,
+    );
+  }, [activeSlides.length]);
+
+  const goNext = useCallback(() => {
+    setCurrentIndex((prev) =>
+      prev === activeSlides.length - 1 ? 0 : prev + 1,
+    );
+  }, [activeSlides.length]);
+
+  // Auto-play
+  useEffect(() => {
+    if (!hasSlides || isPaused || activeSlides.length <= 1) return;
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) =>
+        prev === activeSlides.length - 1 ? 0 : prev + 1,
+      );
+    }, AUTO_PLAY_INTERVAL);
+    return () => clearInterval(timer);
+  }, [hasSlides, isPaused, activeSlides.length]);
+
+  const handleScrollDown = () => {
+    const worksEl = document.getElementById('image-works');
+    if (worksEl) {
+      worksEl.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const currentSlide = hasSlides ? activeSlides[currentIndex] : null;
+  const isClickable = !hasSlides || currentSlide?.mediaType === 'image';
+
+  return (
+    <section
+      className="relative flex min-h-screen items-center justify-center overflow-hidden"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      {/* Background media layer */}
+      {hasSlides ? (
+        <div className="absolute inset-0">
+          {activeSlides.map((slide: HeroSlide, index: number) => {
+            const isActive = index === currentIndex;
+            return (
+              <motion.div
+                key={slide.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isActive ? 1 : 0 }}
+                transition={{ duration: FADE_DURATION, ease: 'easeInOut' }}
+                className={cn(
+                  'absolute inset-0',
+                  slide.mediaType === 'image' && isClickable && 'cursor-zoom-in',
+                )}
+                onClick={() => {
+                  if (slide.mediaType === 'image' && isActive) {
+                    handleOpenLightbox();
+                  }
+                }}
+                role={slide.mediaType === 'image' ? 'button' : undefined}
+                aria-label={
+                  slide.mediaType === 'image' ? '查看大图' : undefined
+                }
+              >
+                {slide.mediaType === 'image' ? (
+                  <Image
+                    src={slide.mediaUrl}
+                    alt={slide.title || 'Hero slide'}
+                    fill
+                    priority={index === 0}
+                    className="object-cover opacity-70"
+                  />
+                ) : (
+                  <video
+                    src={slide.mediaUrl}
+                    poster={slide.thumbnailUrl}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className="h-full w-full object-cover opacity-70"
+                  />
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          className="absolute inset-0 cursor-zoom-in"
+          onClick={() => setLightboxIndex(0)}
+          role="button"
+          aria-label="查看大图"
+        >
+          <Image
+            src={HERO_IMAGE_URL}
+            alt="Hero background"
+            fill
+            priority
+            className="object-cover opacity-70"
+          />
+        </div>
+      )}
+
+      {/* Warm overlay for text readability */}
+      <div className="absolute inset-0 bg-background/50" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/80" />
+
+      {/* Brand / foreground content (centered, always visible) */}
+      <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-6 text-center 2xl:max-w-6xl">
+        <motion.p
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
+          className="mb-6 text-sm font-medium tracking-[0.3em] text-muted-foreground md:text-base 2xl:text-lg"
+        >
+          摄影作品集
+        </motion.p>
+
+        <motion.h1
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, delay: 0.4, ease: 'easeOut' }}
+          className="mx-auto w-full max-w-[680px] px-2 sm:max-w-[720px] lg:max-w-[860px] 2xl:max-w-[980px]"
+        >
+          <Image
+            src={copy.signatureUrl || signatureImg}
+            alt={copy.heroMainTitle}
+            priority
+            className="h-auto w-full max-w-full bg-transparent object-contain"
+            style={{ filter: 'brightness(0) invert(1)' }}
+          />
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.7, ease: 'easeOut' }}
+          className="mt-6 font-display text-lg font-light italic text-foreground/80 md:text-xl 2xl:text-2xl"
+        >
+          {copy.heroSlogan}
+        </motion.p>
+
+        {/* Honor tags */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 1.1, ease: 'easeOut' }}
+          className="mt-10 flex flex-wrap items-center justify-center gap-3"
+        >
+          {honors.map((honor: string) => (
+            <span
+              key={honor}
+              className="rounded-full border border-foreground/20 px-4 py-1.5 text-[10px] font-medium tracking-widest text-foreground/70 backdrop-blur-sm md:text-xs 2xl:px-5 2xl:py-2 2xl:text-sm"
+            >
+              {honor}
+            </span>
+          ))}
+        </motion.div>
+      </div>
+
+      {/* Slide caption (bottom-left, per-slide) */}
+      {hasSlides && currentSlide && (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentSlide.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.6, delay: 0.3, ease: 'easeOut' }}
+            className="pointer-events-none absolute bottom-24 left-6 z-10 max-w-xs text-left md:bottom-32 md:left-12 md:max-w-md"
+          >
+            {currentSlide.title && (
+              <p className="font-display text-lg font-light text-foreground/90 md:text-xl">
+                {currentSlide.title}
+              </p>
+            )}
+            {currentSlide.subtitle && (
+              <p className="mt-1 text-xs text-foreground/60 md:text-sm">
+                {currentSlide.subtitle}
+              </p>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      {/* Navigation arrows */}
+      {hasSlides && activeSlides.length > 1 && (
+        <>
+          <button
+            onClick={goPrev}
+            aria-label="上一张"
+            className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-foreground/20 bg-background/20 p-1.5 text-foreground/60 backdrop-blur-sm transition-all hover:border-foreground/40 hover:bg-background/40 hover:text-foreground md:left-6 md:p-2"
+          >
+            <ChevronLeft size={20} strokeWidth={1.5} />
+          </button>
+          <button
+            onClick={goNext}
+            aria-label="下一张"
+            className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-foreground/20 bg-background/20 p-1.5 text-foreground/60 backdrop-blur-sm transition-all hover:border-foreground/40 hover:bg-background/40 hover:text-foreground md:right-6 md:p-2"
+          >
+            <ChevronRight size={20} strokeWidth={1.5} />
+          </button>
+        </>
+      )}
+
+      {/* Indicator dots */}
+      {hasSlides && activeSlides.length > 1 && (
+        <div className="absolute bottom-20 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 md:bottom-24">
+          {activeSlides.map((slide: HeroSlide, index: number) => (
+            <button
+              key={slide.id}
+              onClick={() => goToSlide(index)}
+              aria-label={`跳转到第 ${index + 1} 张`}
+              className={cn(
+                'h-1.5 rounded-full transition-all duration-300',
+                index === currentIndex
+                  ? 'w-6 bg-foreground/70'
+                  : 'w-1.5 bg-foreground/30 hover:bg-foreground/50',
+              )}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Scroll indicator */}
+      <motion.button
+        onClick={handleScrollDown}
+        aria-label="向下滚动"
+        className="absolute bottom-8 left-1/2 z-10 -translate-x-1/2 text-foreground/60 transition-colors hover:text-primary md:bottom-12"
+        animate={{ y: [0, 8, 0] }}
+        transition={{
+          duration: 2,
+          repeat: Infinity,
+          ease: 'easeInOut',
+        }}
+      >
+        <ChevronDown size={28} strokeWidth={1.5} />
+      </motion.button>
+
+      <ImageLightbox
+        images={heroLightboxImages}
+        index={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onIndexChange={(i: number) => setLightboxIndex(i)}
+      />
+    </section>
+  );
+};
+
+/* ---------- Fullscreen Image ---------- */
+
+const FullscreenImageSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const { data, isLoading } = useQuery<Artwork[]>({
+    queryKey: ['portfolio', 'featured-images'],
+    queryFn: () => getFeaturedImages(6),
+    staleTime: 60 * 1000,
+    retry: 1,
+    throwOnError: (err) => {
+      logger.error('获取精选图片失败', err);
+      return false;
+    },
+  });
+
+  const lightboxImages: LightboxImage[] = data
+    ? data
+        .filter((a: Artwork) => a.mediaType === 'image')
+        .map((a: Artwork) => ({
+          src: a.imageUrl,
+          alt: a.title,
+          caption: a.location || undefined,
+          artwork: a,
+        }))
+    : [];
+
+  if (isLoading) {
+    return (
+      <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
+        <div className="mx-auto max-w-7xl px-6 text-center md:px-12">
+          <p className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+            {copy.imageWorksEyebrow}
+          </p>
+          <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground/80 sm:text-4xl md:text-6xl">
+            「{copy.imageWorksTitle}」
+          </h2>
+        </div>
+        <div className="mt-16 grid grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i: number) => (
+            <div key={i} className="aspect-[4/3] w-full animate-pulse bg-muted" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (!data || data.length === 0) {
+    return (
+      <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
+        <div className="mx-auto mb-10 max-w-3xl px-6 text-center md:mb-12 md:px-12">
+          <p className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+            {copy.imageWorksEyebrow}
+          </p>
+          <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
+            「{copy.imageWorksTitle}」
+          </h2>
+          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+            {copy.imageWorksSubtitle}
+          </p>
+        </div>
+        <div className="mx-6 flex min-h-64 flex-col items-center justify-center border border-border/80 bg-card/20 px-6 text-center md:mx-12">
+          <ImageIcon className="h-9 w-9 text-muted-foreground/50" strokeWidth={1.2} />
+          <p className="mt-4 font-display text-2xl text-foreground">
+            暂无图片作品
+          </p>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+            上传第一组摄影作品后，这里会自动生成作品墙。
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const items = data.filter((a: Artwork) => a.mediaType === 'image').slice(0, 6);
+
+  const handleImageClick = (imageIndex: number) => {
+    const artwork = items[imageIndex];
+    const lbIndex = lightboxImages.findIndex(
+      (img: LightboxImage) => img.src === artwork.imageUrl,
+    );
+    if (lbIndex >= 0) setLightboxIndex(lbIndex);
+    incrementArtworkView(artwork.id).catch(() => {});
+  };
+
+  return (
+    <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+        className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
+      >
+        <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+          {copy.imageWorksEyebrow}
+        </span>
+        <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
+          「{copy.imageWorksTitle}」
+        </h2>
+        <p className="mt-4 text-base text-muted-foreground md:text-lg">
+          {copy.imageWorksSubtitle}
+        </p>
+      </motion.div>
+
+      {/* Image wall — 3 columns, no gap, full bleed */}
+      <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
+        {items.map((artwork: Artwork, index: number) => (
+          <motion.button
+            key={artwork.id}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, margin: '-50px 0px' }}
+            variants={fadeInUp}
+            transition={{
+              duration: 0.7,
+              ease: 'easeOut',
+              delay: index * 0.08,
+            }}
+            onClick={() => handleImageClick(index)}
+            className="group relative block aspect-[4/3] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={`查看大图：${artwork.title}`}
+          >
+            <Image
+              src={artwork.imageUrl}
+              alt={artwork.title}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33.33vw"
+              className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]"
+            />
+
+            {/* Quality badge */}
+            {artwork.quality && (
+              <div className="absolute left-3 top-3 z-10">
+                <span className="rounded-sm bg-black/60 px-2 py-0.5 text-[11px] font-medium tracking-wider text-white backdrop-blur-sm">
+                  {artwork.quality}
+                </span>
+              </div>
+            )}
+
+            {/* Hover dark overlay */}
+            <div className="absolute inset-0 bg-black/0 transition-all duration-500 group-hover:bg-black/25" />
+
+            {/* Bottom gradient for text readability */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/50 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+
+            {/* Title overlay (always visible, enhanced on hover) */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 text-left md:p-6">
+              <h3 className="font-display text-lg font-light text-white drop-shadow-md transition-all duration-500 md:text-2xl">
+                {artwork.title}
+              </h3>
+              {artwork.location && (
+                <p className="mt-1 text-xs text-white/80 drop-shadow-sm md:text-sm">
+                  {artwork.location}
+                </p>
+              )}
+            </div>
+          </motion.button>
+        ))}
+      </div>
+
+      <ImageLightbox
+        images={lightboxImages}
+        index={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onIndexChange={(i: number) => setLightboxIndex(i)}
+      />
+    </section>
+  );
+};
+
+/* ---------- Selected Series ---------- */
+
+const SelectedSeriesSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const { data, isLoading, error } = useQuery<Series[]>({
+    queryKey: ['portfolio', 'featured-series'],
+    queryFn: () => getFeaturedSeries('image'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    throwOnError: (err) => {
+      logger.error('获取精选系列失败', err);
+      return false;
+    },
+  });
+
+  return (
+    <section
+      id="image-series"
+      className="pt-0 pb-24 md:pb-32"
+    >
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+        className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
+      >
+        <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+          {copy.imageSeriesEyebrow}
+        </span>
+        <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
+          「{copy.imageSeriesTitle}」
+        </h2>
+        <p className="mt-4 text-base text-muted-foreground md:text-lg">
+          {copy.imageSeriesSubtitle}
+        </p>
+      </motion.div>
+
+      {isLoading && <SeriesSkeleton />}
+
+      {error && (
+        <p className="text-center text-sm text-muted-foreground">
+          加载失败，请稍后重试
+        </p>
+      )}
+
+      {data && data.length > 0 && (
+        <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
+          {data.map((series: Series, index: number) => (
+            <motion.div
+              key={series.id}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: '-50px 0px' }}
+              variants={fadeInUp}
+              transition={{
+                duration: 0.7,
+                ease: 'easeOut',
+                delay: index * 0.08,
+              }}
+            >
+              <Link
+                to={`/series/${series.slug || series.id}`}
+                className="group relative block aspect-[3/4] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={`查看系列 ${series.titleZh}`}
+              >
+                {series.coverUrl && (
+                  <Image
+                    src={series.coverUrl}
+                    alt={series.titleZh}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33.33vw"
+                    className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                )}
+
+                <div className="absolute inset-0 bg-black/0 transition-all duration-500 group-hover:bg-black/25" />
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-80 transition-opacity duration-500 group-hover:opacity-100" />
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5 text-left md:p-7">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-white/60 drop-shadow-sm md:text-xs">
+                    {series.artworkCount || 0} works
+                    {series.yearStart ? ` · ${series.yearStart}${series.yearEnd ? `–${series.yearEnd}` : ''}` : ''}
+                  </p>
+                  <h3 className="mt-2 font-display text-2xl font-light italic text-white drop-shadow-md transition-transform duration-500 md:text-4xl group-hover:translate-y-[-2px]">
+                    {series.titleEn}
+                  </h3>
+                  <p className="mt-1 text-sm text-white/80 drop-shadow-sm md:text-base">
+                    {series.titleZh}
+                  </p>
+                </div>
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {data && data.length === 0 && (
+        <p className="text-center text-sm text-muted-foreground">
+          暂无精选系列
+        </p>
+      )}
+    </section>
+  );
+};
+
+/* ---------- Video Section ---------- */
+
+const VideoPlayerModal: React.FC<{
+  artwork: Artwork | null;
+  onClose: () => void;
+}> = ({ artwork, onClose }) => {
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = useCallback(async () => {
+    if (!artwork || downloading) return;
+    setDownloading(true);
+    try {
+      const clean = artwork.imageUrl.split('?')[0].split('#')[0];
+      const match = clean.match(/\.([a-zA-Z0-9]+)$/);
+      const ext = match ? match[1].toLowerCase() : 'mp4';
+      const fileName = `${artwork.title || 'video'}.${ext}`;
+      const response = await fetch(artwork.imageUrl, { mode: 'cors' });
+      if (!response.ok) throw new Error(`下载失败: ${response.status}`);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+      toast.success('下载成功', { description: fileName });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '下载失败';
+      toast.error('下载失败', { description: msg });
+      logger.error('[VideoModal] download failed:', err);
+    } finally {
+      setDownloading(false);
+    }
+  }, [artwork, downloading]);
+
+  return (
+    <AnimatePresence>
+      {artwork && (
+        <motion.div
+          key="video-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 md:p-8"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
+          onClick={onClose}
+        >
+          <motion.div
+            className="relative w-full max-w-5xl"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top right controls */}
+            <div className="absolute -top-12 right-0 z-10 flex items-center gap-2">
+              <button
+                onClick={handleDownload}
+                disabled={downloading}
+                className="flex h-10 w-10 items-center justify-center text-white/70 transition-colors hover:text-white disabled:opacity-50"
+                aria-label={downloading ? '下载中' : '下载视频'}
+              >
+                {downloading ? (
+                  <ShutterSpinner size={22} className="animate-spin" />
+                ) : (
+                  <Download size={22} strokeWidth={1.5} />
+                )}
+              </button>
+              <button
+                onClick={onClose}
+                className="flex h-10 w-10 items-center justify-center text-white/70 transition-colors hover:text-white"
+                aria-label="关闭视频"
+              >
+                <X size={28} strokeWidth={1.5} />
+              </button>
+            </div>
+
+            <video
+              src={artwork.imageUrl}
+              controls
+              autoPlay
+              playsInline
+              className="w-full rounded-sm bg-black"
+            />
+            <p className="mt-4 font-display text-xl font-light text-white/90">
+              {artwork.title}
+            </p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+const VideoSkeleton: React.FC = () => (
+  <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-6 sm:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
+    {[0, 1, 2, 3, 4, 5].map((i: number) => (
+      <div key={i} className="aspect-video w-full animate-pulse rounded-sm bg-muted" />
+    ))}
+  </div>
+);
+
+const VideoSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const { data, isLoading, error } = useQuery<Artwork[]>({
+    queryKey: ['portfolio', 'featured-videos'],
+    queryFn: () => getFeaturedVideos(6),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    throwOnError: (err) => {
+      logger.error('获取视频作品失败', err);
+      return false;
+    },
+  });
+
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+
+  const lightboxImages: LightboxImage[] = data
+    ? data.map((a: Artwork) => ({
+        src: a.imageUrl,
+        alt: a.title,
+        caption: a.location || undefined,
+        artwork: a,
+      }))
+    : [];
+
+  const handleMouseEnter = (id: string) => {
+    const video = videoRefs.current.get(id);
+    if (video) video.play().catch(() => {});
+  };
+
+  const handleMouseLeave = (id: string) => {
+    const video = videoRefs.current.get(id);
+    if (video) {
+      video.pause();
+      video.currentTime = 0;
+    }
+  };
+
+  const handleDownload = async (artwork: Artwork, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const clean = artwork.imageUrl.split('?')[0].split('#')[0];
+    const match = clean.match(/\.([a-zA-Z0-9]+)$/);
+    const ext = match ? match[1].toLowerCase() : 'mp4';
+    const fileName = `${artwork.title || 'video'}.${ext}`;
+    try {
+      const response = await fetch(artwork.imageUrl, { mode: 'cors' });
+      if (!response.ok) throw new Error(`下载失败: ${response.status}`);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+      toast.success('下载成功', { description: fileName });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '下载失败';
+      toast.error('下载失败', { description: msg });
+      logger.error('[VideoSection] download failed:', err);
+    }
+  };
+
+  return (
+    <section id="video-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+        className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
+      >
+        <SectionTitle
+          eyebrow={copy.videoWorksEyebrow}
+          title={copy.videoWorksTitle}
+          subTitle={copy.videoWorksSubtitle}
+          align="center"
+        />
+      </motion.div>
+
+      {isLoading && <VideoSkeleton />}
+
+      {error && (
+        <p className="text-center text-sm text-muted-foreground">
+          加载失败，请稍后重试
+        </p>
+      )}
+
+      {data && data.length > 0 && (
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-6 sm:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
+          {data.map((video: Artwork, index: number) => (
+            <motion.div
+              key={video.id}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: '-50px 0px' }}
+              variants={fadeInUp}
+              transition={{
+                duration: 0.7,
+                ease: 'easeOut',
+                delay: index * 0.08,
+              }}
+              className="group"
+            >
+              <button
+                onClick={() => {
+                  const idx = lightboxImages.findIndex(
+                    (img: LightboxImage) => img.artwork?.id === video.id,
+                  );
+                  if (idx >= 0) setLightboxIndex(idx);
+                  incrementArtworkView(video.id).catch(() => {});
+                }}
+                onMouseEnter={() => handleMouseEnter(video.id)}
+                onMouseLeave={() => handleMouseLeave(video.id)}
+                className="relative block w-full overflow-hidden rounded-sm bg-black text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={`播放视频 ${video.title}`}
+              >
+                <div className="aspect-video w-full">
+                  <video
+                    ref={(el) => {
+                      if (el) {
+                        videoRefs.current.set(video.id, el);
+                      } else {
+                        videoRefs.current.delete(video.id);
+                      }
+                    }}
+                    src={video.imageUrl}
+                    muted
+                    loop
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                </div>
+
+                {/* Top left: duration + quality badge */}
+                <div className="absolute left-3 top-3 flex items-center gap-2">
+                  {video.durationSeconds && video.durationSeconds > 0 && (
+                    <span className="rounded-sm bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                      {formatDuration(video.durationSeconds)}
+                    </span>
+                  )}
+                  {video.quality && (
+                    <span className="rounded-sm bg-black/60 px-2 py-0.5 text-[11px] font-medium tracking-wider text-white backdrop-blur-sm">
+                      {video.quality}
+                    </span>
+                  )}
+                </div>
+
+                {/* Bottom right: action buttons (reveal on hover) */}
+                <div className="absolute bottom-3 right-3 flex items-center gap-1.5 opacity-0 transition-all duration-300 group-hover:opacity-100">
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => handleDownload(video, e)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleDownload(video, e as unknown as React.MouseEvent);
+                      }
+                    }}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-primary"
+                    aria-label={`下载视频 ${video.title}`}
+                  >
+                    <Download size={14} strokeWidth={1.5} />
+                  </span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-primary">
+                    <Maximize2 size={14} strokeWidth={1.5} />
+                  </span>
+                </div>
+
+                {/* Bottom gradient for text readability */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+
+                {/* Title */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4">
+                  <h3 className="font-display text-lg font-light text-white drop-shadow-md md:text-xl">
+                    {video.title}
+                  </h3>
+                  {video.location && (
+                    <p className="mt-0.5 text-xs text-white/70 drop-shadow-sm">
+                      {video.location}
+                    </p>
+                  )}
+                </div>
+              </button>
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {data && data.length === 0 && (
+        <p className="text-center text-sm text-muted-foreground">
+          暂无视频作品
+        </p>
+      )}
+
+      <ImageLightbox
+        images={lightboxImages}
+        index={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onIndexChange={setLightboxIndex}
+      />
+    </section>
+  );
+};
+
+/* ---------- Video Series ---------- */
+
+const VideoSeriesSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const { data, isLoading, error } = useQuery<Series[]>({
+    queryKey: ['portfolio', 'featured-video-series'],
+    queryFn: () => getFeaturedSeries('video'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    throwOnError: (err) => {
+      logger.error('获取视频精选系列失败', err);
+      return false;
+    },
+  });
+
+  if (!isLoading && !error && (!data || data.length === 0)) return null;
+
+  return (
+    <section
+      id="video-series"
+      className="pt-0 pb-24 md:pb-32"
+    >
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+        className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
+      >
+        <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+          {copy.videoSeriesEyebrow}
+        </span>
+        <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
+          「{copy.videoSeriesTitle}」
+        </h2>
+        <p className="mt-4 text-base text-muted-foreground md:text-lg">
+          {copy.videoSeriesSubtitle}
+        </p>
+      </motion.div>
+
+      {isLoading && <SeriesSkeleton />}
+
+      {error && (
+        <p className="text-center text-sm text-muted-foreground">
+          加载失败，请稍后重试
+        </p>
+      )}
+
+      {data && data.length > 0 && (
+        <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
+          {data.map((series: Series, index: number) => (
+            <motion.div
+              key={series.id}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: '-50px 0px' }}
+              variants={fadeInUp}
+              transition={{
+                duration: 0.7,
+                ease: 'easeOut',
+                delay: index * 0.08,
+              }}
+            >
+              <Link
+                to={`/series/${series.slug || series.id}`}
+                className="group relative block aspect-[3/4] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={`查看视频系列 ${series.titleZh}`}
+              >
+                {series.coverUrl && (
+                  <Image
+                    src={series.coverUrl}
+                    alt={series.titleZh}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33.33vw"
+                    className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                )}
+
+                <div className="absolute inset-0 bg-black/0 transition-all duration-500 group-hover:bg-black/25" />
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent opacity-80 transition-opacity duration-500 group-hover:opacity-100" />
+
+                <div className="absolute bottom-0 left-0 right-0 z-10 p-6 text-white md:p-8">
+                  <p className="font-display text-xs tracking-[0.3em] text-white/60 md:text-sm">
+                    {series.yearStart || ''}
+                    {series.yearEnd && series.yearEnd !== series.yearStart
+                      ? ` — ${series.yearEnd}`
+                      : ''}
+                  </p>
+                  <h3 className="mt-2 font-display text-2xl font-light md:text-3xl">
+                    {series.titleZh}
+                  </h3>
+                  <p className="mt-1 text-sm text-white/70">{series.titleEn}</p>
+                </div>
+
+                <div className="absolute bottom-0 left-0 right-0 h-px w-0 bg-primary transition-all duration-500 group-hover:w-full" />
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
+
+/* ---------- More Video Series ---------- */
+
+const MoreVideoSeriesSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['portfolio', 'all-video-series'],
+    queryFn: () => getSeriesList('video'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    throwOnError: (err) => {
+      logger.error('获取视频系列失败', err);
+      return false;
+    },
+  });
+
+  const seriesItems = data?.items.filter((s: Series) => !!s.coverUrl) || [];
+
+  if (!isLoading && !error && seriesItems.length <= 3) return null;
+
+  const rest = seriesItems.slice(3);
+
+  return (
+    <section id="video-more-series" className="mx-auto max-w-7xl px-6 py-24 md:px-12 md:py-32">
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+      >
+        <SectionTitle eyebrow={copy.videoCategoriesEyebrow} title={copy.videoCategoriesTitle} />
+      </motion.div>
+
+      {isLoading && <CategorySkeleton />}
+
+      {error && (
+        <p className="text-center text-sm text-muted-foreground">
+          加载失败，请稍后重试
+        </p>
+      )}
+
+      {rest.length > 0 && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
+          {rest.map((series: Series, index: number) => (
+            <motion.div
+              key={series.id}
+              initial="hidden"
+              whileInView="visible"
+              viewport={viewConfig}
+              variants={fadeInUp}
+              transition={{
+                duration: 0.7,
+                ease: 'easeOut',
+                delay: index * 0.1,
+              }}
+            >
+              <Link
+                to={`/series/${series.slug || series.id}`}
+                className="group relative block aspect-[4/3] overflow-hidden"
+                aria-label={`查看视频系列 ${series.titleZh}`}
+              >
+                {series.coverUrl && (
+                  <Image
+                    src={series.coverUrl}
+                    alt={series.titleZh}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33.33vw"
+                    className="object-cover transition-all duration-700 group-hover:scale-[1.03]"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-foreground/70 via-foreground/10 to-transparent transition-opacity duration-500 group-hover:from-foreground/80" />
+                <div className="absolute bottom-0 left-0 right-0 z-10 block p-6 text-white">
+                  <h3 className="font-display text-2xl font-light md:text-3xl">
+                    {series.titleEn}
+                  </h3>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-sm text-white/70">{series.titleZh}</span>
+                    <span className="tnum text-xs text-white/60">
+                      {series.artworkCount || 0} works
+                    </span>
+                  </div>
+                </div>
+                <div className="absolute bottom-0 left-0 right-0 h-px w-0 bg-primary transition-all duration-500 group-hover:w-full" />
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
+
+/* ---------- More Image Series ---------- */
+
+const MoreImageSeriesSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['portfolio', 'all-image-series'],
+    queryFn: () => getSeriesList('image'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    throwOnError: (err) => {
+      logger.error('获取图片系列失败', err);
+      return false;
+    },
+  });
+
+  const seriesItems = data?.items.filter((s: Series) => !!s.coverUrl) || [];
+
+  if (!isLoading && !error && seriesItems.length <= 4) return null;
+
+  const rest = seriesItems.slice(4);
+
+  return (
+    <section id="image-more-series" className="mx-auto max-w-7xl px-6 py-24 md:px-12 md:py-32">
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut' }}
+      >
+        <SectionTitle eyebrow={copy.imageCategoriesEyebrow} title={copy.imageCategoriesTitle} />
+      </motion.div>
+
+      {isLoading && <CategorySkeleton />}
+
+      {error && (
+        <p className="text-center text-sm text-muted-foreground">
+          加载失败，请稍后重试
+        </p>
+      )}
+
+      {rest.length > 0 && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
+          {rest.map((series: Series, index: number) => (
+            <motion.div
+              key={series.id}
+              initial="hidden"
+              whileInView="visible"
+              viewport={viewConfig}
+              variants={fadeInUp}
+              transition={{
+                duration: 0.7,
+                ease: 'easeOut',
+                delay: index * 0.1,
+              }}
+            >
+              <Link
+                to={`/series/${series.slug || series.id}`}
+                className="group relative block aspect-[4/3] overflow-hidden"
+                aria-label={`查看图片系列 ${series.titleZh}`}
+              >
+                {series.coverUrl && (
+                  <Image
+                    src={series.coverUrl}
+                    alt={series.titleZh}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33.33vw"
+                    className="object-cover transition-all duration-700 group-hover:scale-[1.03]"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-foreground/70 via-foreground/10 to-transparent transition-opacity duration-500 group-hover:from-foreground/80" />
+                <div className="absolute bottom-0 left-0 right-0 z-10 block p-6 text-white">
+                  <h3 className="font-display text-2xl font-light md:text-3xl">
+                    {series.titleEn}
+                  </h3>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-sm text-white/70">{series.titleZh}</span>
+                    <span className="tnum text-xs text-white/60">
+                      {series.artworkCount || 0} works
+                    </span>
+                  </div>
+                </div>
+                <div className="absolute bottom-0 left-0 right-0 h-px w-0 bg-primary transition-all duration-500 group-hover:w-full" />
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
+
+/* ---------- Stats ---------- */
+
+const StatsSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const { data } = useSiteStats();
+
+  const views = data?.totalViews ?? 0;
+  const artworks = data?.totalArtworks ?? 0;
+  const cities = data?.citiesVisited ?? 0;
+  const countries = data?.countriesVisited ?? 0;
+
+  const stats = [
+    { value: views, label: '作品浏览量', suffix: '+' },
+    { value: artworks, label: copy.statsArtworksLabel, suffix: '' },
+    { value: cities, label: copy.statsCitiesLabel, suffix: '+' },
+    { value: countries, label: copy.statsCountriesLabel, suffix: '+' },
+  ];
+
+  return (
+    <section className="bg-foreground py-24 md:py-32">
+      <div className="mx-auto max-w-7xl px-6 md:px-12">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={viewConfig}
+          variants={fadeInUp}
+          transition={{ duration: 0.7, ease: 'easeOut' }}
+          className="mb-16 text-center md:mb-20"
+        >
+          <span className="text-xs font-medium tracking-[0.25em] text-background/50 md:text-sm">
+            {copy.statsEyebrow}
+          </span>
+        </motion.div>
+
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-4 md:gap-8">
+          {stats.map((stat, index: number) => (
+            <motion.div
+              key={stat.label}
+              initial="hidden"
+              whileInView="visible"
+              viewport={viewConfig}
+              variants={fadeInUp}
+              transition={{
+                duration: 0.7,
+                ease: 'easeOut',
+                delay: index * 0.1,
+              }}
+              className="text-center"
+            >
+              <AnimatedNumber
+                value={stat.value}
+                suffix={stat.value >= 1000 ? '' : stat.suffix}
+              />
+              <p className="mt-3 text-xs font-medium tracking-[0.2em] text-background/50 md:text-sm">
+                {stat.label}
+              </p>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- Travel Map ---------- */
+
+const MapSection: React.FC = () => {
+  const copy = useHomepageCopy();
+
+  return (
+    <section className="py-24 md:py-32">
+      <div className="mx-auto max-w-6xl px-6 md:px-12">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={viewConfig}
+          variants={fadeInUp}
+          transition={{ duration: 0.7, ease: 'easeOut' }}
+          className="mb-12 text-center md:mb-16"
+        >
+          <span className="text-xs font-medium tracking-[0.25em] text-primary/70 md:text-sm">
+            TRAVEL FOOTPRINT
+          </span>
+          <h2 className="mt-4 font-display text-3xl font-medium leading-tight md:text-5xl">
+            光影足迹
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[color:var(--text)] opacity-60 md:text-base">
+            {copy.statsTitle}
+          </p>
+        </motion.div>
+
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={viewConfig}
+          variants={fadeInUp}
+          transition={{ duration: 0.7, ease: 'easeOut', delay: 0.15 }}
+        >
+          <TravelMap className="mx-auto" />
+        </motion.div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- CTA ---------- */
+
+const CTASection: React.FC = () => {
+  const copy = useHomepageCopy();
+  return (
+    <section className="py-24 md:py-32">
+      <div className="mx-auto max-w-3xl px-6 text-center md:px-12">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={viewConfig}
+          variants={fadeInUp}
+          transition={{ duration: 0.8, ease: 'easeOut' }}
+        >
+          <h2 className="text-balance font-display text-3xl font-light leading-tight text-foreground md:text-5xl">
+            {copy.ctaTitle}
+          </h2>
+
+          <p className="mt-6 font-display text-lg italic text-muted-foreground md:text-xl">
+            {copy.ctaSubtitle}
+          </p>
+
+          <UniversalLink
+            to="/cooperation"
+            className="mt-10 inline-block font-display text-2xl text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline md:text-3xl"
+          >
+            {copy.ctaButtonText}
+          </UniversalLink>
+
+          {/* Social */}
+          <div className="mt-12 flex items-center justify-center gap-8">
+            <UniversalLink
+              to="https://instagram.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-foreground/60 transition-colors hover:text-primary"
+              aria-label="Instagram"
+            >
+              <Instagram size={22} strokeWidth={1.5} />
+            </UniversalLink>
+
+            <UniversalLink
+              to="https://behance.net"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium tracking-widest text-foreground/60 transition-colors hover:text-primary"
+            >
+              Behance
+            </UniversalLink>
+
+            <UniversalLink
+              to="https://weibo.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium tracking-widest text-foreground/60 transition-colors hover:text-primary"
+            >
+              微博
+            </UniversalLink>
+
+            <UniversalLink
+              to="mailto:hello@liuming.photo"
+              className="text-foreground/60 transition-colors hover:text-primary"
+              aria-label="Email"
+            >
+              <Mail size={22} strokeWidth={1.5} />
+            </UniversalLink>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- Page ---------- */
+
+const HomePage: React.FC = () => {
+  const [initialLoading, setInitialLoading] = useState(true);
+
+  useEffect(() => {
+    const img = document.createElement('img');
+    let loaded = false;
+    let timedOut = false;
+
+    const finish = () => {
+      if (loaded && timedOut) {
+        setInitialLoading(false);
+      }
+    };
+
+    img.onload = () => {
+      loaded = true;
+      finish();
+    };
+    img.onerror = () => {
+      loaded = true;
+      finish();
+    };
+    img.src = HERO_IMAGE_URL;
+
+    const t = window.setTimeout(() => {
+      timedOut = true;
+      finish();
+    }, 600);
+
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+      window.clearTimeout(t);
+    };
+  }, []);
+
+  return (
+    <div className="bg-background text-foreground">
+      <AnimatePresence>
+        {initialLoading && (
+          <motion.div
+            key="initial-loader"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-background/40 backdrop-blur-xl"
+            aria-label="加载中"
+            role="status"
+          >
+            <div className="flex flex-col items-center gap-6">
+              <ShutterSpinner size={64} className="animate-spin text-primary-tint" />
+              <p className="font-display text-lg italic text-primary-tint/80 tracking-widest">
+                LOADING
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <HeroSection />
+
+      <FullscreenImageSection />
+      <SelectedSeriesSection />
+      <MoreImageSeriesSection />
+
+      <VideoSection />
+      <VideoSeriesSection />
+      <MoreVideoSeriesSection />
+      <StatsSection />
+      <MapSection />
+      <CTASection />
+    </div>
+  );
+};
+
+export default HomePage;

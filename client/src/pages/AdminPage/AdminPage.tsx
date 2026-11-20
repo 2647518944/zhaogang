@@ -1,0 +1,3779 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  Upload,
+  Pencil,
+  Trash2,
+  Plus,
+  Image as ImageIcon,
+  Images,
+  Film,
+  X,
+  Star,
+  GripVertical,
+  Settings,
+  ChevronDown,
+  ChevronUp,
+  User as UserIcon,
+  Handshake,
+  Play,
+  LogOut,
+} from 'lucide-react';
+
+import type { MediaMetadata } from '@client/src/utils/media-metadata';
+import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
+import {
+  readImageMetadata,
+  readVideoMetadata,
+  formatDuration,
+  isRawFile,
+  extractRawPreview,
+} from '@client/src/utils/media-metadata';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
+
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'tiff', 'raw', 'arw'];
+const VIDEO_EXTENSIONS = ['mp4', 'mov', 'avi', 'mkv'];
+
+const ARTWORK_IMAGE_EXTENSIONS = ['jpg', 'jpeg'];
+
+const ARTWORK_VIDEO_EXTENSIONS = ['mp4', 'mov'];
+
+function validateArtworkVideoFile(file: File): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  if (!ARTWORK_VIDEO_EXTENSIONS.includes(ext)) {
+    return '仅支持MP4或MOV格式';
+  }
+  return null;
+}
+
+function validateArtworkImageFile(file: File): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  if (!ARTWORK_IMAGE_EXTENSIONS.includes(ext)) {
+    return '仅支持JPG格式，请上传.jpg或.jpeg文件';
+  }
+  return null;
+}
+
+function validateFile(file: File, type: 'image' | 'video'): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  if (type === 'image') {
+    if (!file.type.startsWith('image/') && !IMAGE_EXTENSIONS.includes(ext)) {
+      return '请上传图片格式文件';
+    }
+  } else {
+    if (!file.type.startsWith('video/') && !VIDEO_EXTENSIONS.includes(ext)) {
+      return '请上传视频格式文件';
+    }
+  }
+  return null;
+}
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Label } from '@client/src/components/ui/label';
+import { Switch } from '@client/src/components/ui/switch';
+import { Skeleton } from '@client/src/components/ui/skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@client/src/components/ui/collapsible';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@client/src/components/ui/alert-dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@client/src/components/ui/tabs';
+import Image from '@client/src/components/ui/image';
+import { cn } from '@client/src/lib/utils';
+import * as portfolio from '@client/src/api/portfolio';
+import {
+  useAdminChangePassword,
+  useAdminLogout,
+} from '@client/src/hooks/useAdmin';
+import type {
+  Artwork,
+  Series,
+  Category,
+  CreateArtworkRequest,
+  UpdateArtworkRequest,
+  CreateSeriesRequest,
+  UpdateSeriesRequest,
+  CreateCategoryRequest,
+  UpdateCategoryRequest,
+  SiteSettings,
+  HomepageCopy,
+  HeroSlide,
+  CreateHeroSlideRequest,
+  UpdateHeroSlideRequest,
+} from '@shared/api.interface';
+
+/* ---------- Helpers ---------- */
+
+const getErrMsg = (err: unknown): string => {
+  if (err instanceof Error) return err.message;
+  if (
+    err &&
+    typeof err === 'object' &&
+    'response' in err &&
+    err.response &&
+    typeof err.response === 'object' &&
+    'data' in err.response &&
+    err.response &&
+    err.response.data &&
+    typeof (err.response as Record<string, unknown>).data === 'object'
+  ) {
+    const data = (err.response as Record<string, unknown>).data as Record<
+      string,
+      unknown
+    >;
+    if (data.error && typeof data.error === 'object') {
+      const e = data.error as Record<string, unknown>;
+      if (typeof e.message === 'string') return e.message;
+    }
+  }
+  return '操作失败';
+};
+
+function useUploadFile() {
+  const uploadFile = useCallback(
+    async (file: File): Promise<string> => {
+      const result = await portfolio.uploadMedia(file);
+      return result.url;
+    },
+    [],
+  );
+
+  return { uploadFile };
+}
+
+/* ---------- Tab Panel with motion ---------- */
+
+interface TabPanelProps {
+  active: boolean;
+  value: string;
+  children: React.ReactNode;
+}
+
+const TabPanel: React.FC<TabPanelProps> = ({ active, value, children }) => {
+  if (!active) return null;
+  return (
+    <motion.div
+      key={value}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -6 }}
+      transition={{ duration: 0.35, ease: 'easeOut' }}
+      className="mt-6"
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+/* ---------- Site Settings Panel ---------- */
+
+const SiteSettingsPanel: React.FC = () => {
+  const queryClient = useQueryClient();
+  const { data: settings, isLoading } = useQuery({
+    queryKey: ['site-settings'],
+    queryFn: portfolio.getSiteSettings,
+  });
+
+  const [form, setForm] = useState<SiteSettings>({
+    email: '',
+    xiaohongshuUrl: '',
+    douyinUrl: '',
+    weiboUrl: '',
+    instagramUrl: '',
+    ctripUrl: '',
+    citiesVisited: 0,
+    countriesVisited: 0,
+  });
+
+  useEffect(() => {
+    if (settings) {
+      setForm(settings);
+    }
+  }, [settings]);
+
+  const mutation = useMutation({
+    mutationFn: portfolio.updateSiteSettings,
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['site-settings'], data);
+      toast.success('站点设置已保存');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || '保存失败');
+    },
+  });
+
+  const handleSave = () => {
+    mutation.mutate(form);
+  };
+
+  const fields: Array<{
+    key: keyof SiteSettings;
+    label: string;
+    placeholder: string;
+    type?: string;
+  }> = [
+    { key: 'email', label: '邮箱地址', placeholder: 'hello@example.com', type: 'email' },
+    { key: 'xiaohongshuUrl', label: '小红书主页链接', placeholder: 'https://xiaohongshu.com/...' },
+    { key: 'douyinUrl', label: '抖音主页链接', placeholder: 'https://douyin.com/...' },
+    { key: 'weiboUrl', label: '微博主页链接', placeholder: 'https://weibo.com/...' },
+    { key: 'instagramUrl', label: 'Instagram 主页链接', placeholder: 'https://instagram.com/...' },
+    { key: 'ctripUrl', label: '携程主页链接', placeholder: 'https://ctrip.com/...' },
+    { key: 'citiesVisited', label: '走过的城市数量', placeholder: '0', type: 'number' },
+    { key: 'countriesVisited', label: '去过的国家数量', placeholder: '0', type: 'number' },
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 max-w-xl">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="space-y-2">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-10 w-full rounded-md" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-xl space-y-6">
+      <div>
+        <h2 className="font-display text-2xl">联系方式</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          管理页脚展示的社交平台链接和邮箱，留空的平台将不会显示
+        </p>
+      </div>
+
+      <div className="space-y-4">
+        {fields.map((field) => (
+          <div key={field.key} className="space-y-2">
+            <Label htmlFor={`setting-${field.key}`}>{field.label}</Label>
+            <Input
+              id={`setting-${field.key}`}
+              type={field.type || 'url'}
+              value={form[field.key]}
+              placeholder={field.placeholder}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, [field.key]: e.target.value }))
+              }
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-3 pt-2">
+        <Button onClick={handleSave} disabled={mutation.isPending}>
+          {mutation.isPending && <ShutterSpinner size={16} className="mr-2 animate-spin" />}
+          保存设置
+        </Button>
+        {mutation.isSuccess && (
+          <span className="text-sm text-primary">已保存</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ---------- Cloudflare Storage Panel ---------- */
+
+const StorageSettingsPanel: React.FC = () => (
+  <div className="max-w-xl space-y-4">
+    <div>
+      <h2 className="font-display text-2xl">图片存储</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        作品图片由 Cloudflare R2 安全存储，上传后会自动生成公开访问地址。
+      </p>
+    </div>
+    <div className="border border-border bg-card/40 p-5">
+      <div className="flex items-center gap-3">
+        <Images className="h-5 w-5 text-primary" />
+        <div>
+          <p className="text-sm font-medium">Cloudflare R2</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            单张图片最大 20 MB，支持 JPG、PNG、WebP、AVIF 和 GIF。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+const PasswordSettingsPanel: React.FC = () => {
+  const mutation = useAdminChangePassword();
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  const handleSubmit = () => {
+    if (newPassword.length < 12) {
+      toast.error('新密码至少需要 12 个字符');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('两次输入的新密码不一致');
+      return;
+    }
+    mutation.mutate(
+      { oldPassword, newPassword },
+      {
+        onSuccess: () => {
+          toast.success('密码已更新');
+          setOldPassword('');
+          setNewPassword('');
+          setConfirmPassword('');
+        },
+        onError: (error) => {
+          toast.error(error.message || '密码更新失败');
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="max-w-xl space-y-5">
+      <div>
+        <h2 className="font-display text-2xl">管理员密码</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          使用 Cloudflare Access 登录时可忽略此项。
+        </p>
+      </div>
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="admin-old-password">原密码</Label>
+          <Input
+            id="admin-old-password"
+            type="password"
+            value={oldPassword}
+            onChange={(event) => setOldPassword(event.target.value)}
+            autoComplete="current-password"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="admin-new-password">新密码</Label>
+          <Input
+            id="admin-new-password"
+            type="password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            autoComplete="new-password"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="admin-confirm-password">确认新密码</Label>
+          <Input
+            id="admin-confirm-password"
+            type="password"
+            value={confirmPassword}
+            onChange={(event) =>
+              setConfirmPassword(event.target.value)
+            }
+            autoComplete="new-password"
+          />
+        </div>
+      </div>
+      <Button
+        variant="outline"
+        onClick={handleSubmit}
+        disabled={
+          mutation.isPending ||
+          !oldPassword ||
+          !newPassword ||
+          !confirmPassword
+        }
+      >
+        {mutation.isPending && (
+          <ShutterSpinner
+            size={16}
+            className="mr-2 animate-spin"
+          />
+        )}
+        更新密码
+      </Button>
+    </div>
+  );
+};
+
+/* ---------- Homepage Copy Panel ---------- */
+
+type CopyField = {
+  key: Extract<keyof HomepageCopy, string>;
+  label: string;
+  hint?: string;
+  multiline?: boolean;
+  rows?: number;
+  type?: 'text' | 'image';
+  fullWidth?: boolean;
+};
+
+type CopySection = {
+  title: string;
+  description: string;
+  fields: CopyField[];
+};
+
+const PROFILE_COPY_SECTIONS: CopySection[] = [
+  {
+    title: '个人形象照',
+    description: '关于页展示的摄影师肖像照片',
+    fields: [
+      {
+        key: 'aboutPortraitUrl',
+        label: '个人形象照',
+        type: 'image',
+        fullWidth: true,
+        hint: '建议 3:4 竖构图，大小不超过 5MB。这是摄影师本人肖像，不是摄影作品。',
+      },
+    ],
+  },
+  {
+    title: '基本信息',
+    description: '摄影师的基本资料，展示在个人档案页侧边',
+    fields: [
+      { key: 'profileName', label: '姓名' },
+      { key: 'profileStageName', label: '艺名 / 署名' },
+      { key: 'profileBirthday', label: '出生日期' },
+      { key: 'profileLocation', label: '所在地' },
+      { key: 'profileStyle', label: '拍摄风格', multiline: true, rows: 2 },
+      { key: 'profileExpertise', label: '擅长领域', multiline: true, rows: 2 },
+    ],
+  },
+  {
+    title: '个人简介',
+    description: '关于页的介绍正文、引言和创作理念',
+    fields: [
+      { key: 'aboutEyebrow', label: '小字标签' },
+      { key: 'aboutTitle', label: '区块标题' },
+      { key: 'aboutBody', label: '正文介绍', multiline: true, rows: 6, fullWidth: true },
+      { key: 'aboutQuote', label: '引用语' },
+      { key: 'aboutQuoteAuthor', label: '引用语署名' },
+      { key: 'bioEyebrow', label: '第二段落 · 小字标签' },
+      { key: 'bioTitle', label: '第二段落 · 标题' },
+      { key: 'bioBody', label: '第二段落 · 正文', multiline: true, rows: 8, fullWidth: true },
+      { key: 'bioPhilosophy', label: '创作理念', multiline: true, rows: 3 },
+      { key: 'bioManifesto', label: '艺术宣言', multiline: true, rows: 2 },
+    ],
+  },
+  {
+    title: '履历与荣誉',
+    description: '从业经历、获奖、展览等，每行一条',
+    fields: [
+      { key: 'resumeExperience', label: '从业经历', multiline: true, rows: 6, fullWidth: true, hint: '每行一条，格式：年份 - 内容' },
+      { key: 'resumeAwards', label: '获奖荣誉', multiline: true, rows: 6, fullWidth: true, hint: '每行一条，格式：年份 - 内容' },
+      { key: 'resumeExhibitions', label: '展览与发表', multiline: true, rows: 6, fullWidth: true, hint: '每行一条，格式：年份 - 内容' },
+    ],
+  },
+];
+
+const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
+  {
+    title: 'Hero 首屏',
+    description: '首页最上方大图区域的文字内容和艺术签名',
+    fields: [
+      { key: 'signatureUrl', label: '艺术签名', type: 'image', fullWidth: true, hint: '建议上传透明背景 PNG，将自动转为白色显示在深色背景上' },
+      { key: 'heroMainTitle', label: '主标题（摄影师名）' },
+      { key: 'heroSubtitle', label: '英文副标题' },
+      { key: 'heroSlogan', label: 'Slogan 标语' },
+      { key: 'heroHonors', label: '荣誉标签（用 / 分隔）', multiline: true, rows: 2 },
+    ],
+  },
+  {
+    title: '图片作品区',
+    description: '精选影像、图片系列、图片分类三个区块的标题',
+    fields: [
+      { key: 'imageWorksEyebrow', label: '精选影像 · 小字标签' },
+      { key: 'imageWorksTitle', label: '精选影像 · 主标题' },
+      { key: 'imageWorksSubtitle', label: '精选影像 · 副标题', multiline: true, rows: 2 },
+      { key: 'imageSeriesEyebrow', label: '图片系列 · 小字标签' },
+      { key: 'imageSeriesTitle', label: '图片系列 · 主标题' },
+      { key: 'imageSeriesSubtitle', label: '图片系列 · 副标题', multiline: true, rows: 2 },
+      { key: 'imageCategoriesEyebrow', label: '更多图片系列 · 小字标签' },
+      { key: 'imageCategoriesTitle', label: '更多图片系列 · 主标题' },
+    ],
+  },
+  {
+    title: '视频作品区',
+    description: '动态影像、视频系列、视频分类三个区块的标题',
+    fields: [
+      { key: 'videoWorksEyebrow', label: '动态影像 · 小字标签' },
+      { key: 'videoWorksTitle', label: '动态影像 · 主标题' },
+      { key: 'videoWorksSubtitle', label: '动态影像 · 副标题', multiline: true, rows: 2 },
+      { key: 'videoSeriesEyebrow', label: '视频系列 · 小字标签' },
+      { key: 'videoSeriesTitle', label: '视频系列 · 主标题' },
+      { key: 'videoSeriesSubtitle', label: '视频系列 · 副标题', multiline: true, rows: 2 },
+      { key: 'videoCategoriesEyebrow', label: '更多视频系列 · 小字标签' },
+      { key: 'videoCategoriesTitle', label: '更多视频系列 · 主标题' },
+    ],
+  },
+  {
+    title: '数字旅程',
+    description: '统计数字区块的标题和标签',
+    fields: [
+      { key: 'statsEyebrow', label: '小字标签' },
+      { key: 'statsTitle', label: '区块标题' },
+      { key: 'statsArtworksLabel', label: '作品数标签（如：幅作品）' },
+      { key: 'statsSeriesLabel', label: '系列数标签（如：个系列）' },
+      { key: 'statsCitiesLabel', label: '城市数标签（如：座城市）' },
+      { key: 'statsCountriesLabel', label: '国家数标签（如：个国家）' },
+    ],
+  },
+  {
+    title: 'CTA 与页脚',
+    description: '底部行动号召区和页脚版权文字',
+    fields: [
+      { key: 'ctaTitle', label: 'CTA 主标题' },
+      { key: 'ctaSubtitle', label: 'CTA 副标题', multiline: true, rows: 2 },
+      { key: 'ctaButtonText', label: 'CTA 按钮文字' },
+      { key: 'footerCopyright', label: '页脚版权文字' },
+    ],
+  },
+];
+
+const COOPERATION_COPY_SECTIONS: CopySection[] = [
+  {
+    title: '页面标题',
+    description: '商业合作页顶部标题区',
+    fields: [
+      { key: 'cooperationEyebrow', label: '小字标签' },
+      { key: 'cooperationTitle', label: '主标题' },
+    ],
+  },
+  {
+    title: '合作范围',
+    description: '列出可承接的合作类型',
+    fields: [
+      { key: 'cooperationScope', label: '合作范围列表', multiline: true, rows: 6, fullWidth: true, hint: '每行一项，例如「品牌商业拍摄」' },
+    ],
+  },
+  {
+    title: '联系方式',
+    description: '访客联系你的渠道',
+    fields: [
+      { key: 'cooperationEmail', label: '联系邮箱' },
+      { key: 'cooperationWechat', label: '微信号' },
+      { key: 'cooperationPhone', label: '联系电话' },
+    ],
+  },
+  {
+    title: '合作流程',
+    description: '从接洽到交付的步骤',
+    fields: [
+      { key: 'cooperationProcess', label: '流程步骤', multiline: true, rows: 8, fullWidth: true, hint: '每行一步，格式如「1. 需求沟通 - 明确拍摄方向与交付要求」' },
+    ],
+  },
+];
+
+const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
+  heroMainTitle: '鹿野',
+  heroSubtitle: 'Fine Art Photography',
+  heroSlogan: '「用光影写诗，以镜头观心」',
+  signatureUrl: '',
+  heroHonors:
+    'Hasselblad Masters Finalist 2023 / Sony World Photography Awards Winner / National Geographic Contributor',
+  imageWorksEyebrow: '精选影像',
+  imageWorksTitle: '山川有灵，静默如诗',
+  imageWorksSubtitle: '用镜头捕捉稍纵即逝的光影瞬间',
+  imageSeriesEyebrow: '精选系列',
+  imageSeriesTitle: '光影长诗，按章翻阅',
+  imageSeriesSubtitle: '按主题整理的作品集，每一系列都是一段独立的叙事',
+  imageCategoriesEyebrow: '更多系列',
+  imageCategoriesTitle: '光影长诗，继续翻阅',
+  videoWorksEyebrow: '动态影像',
+  videoWorksTitle: '视频作品',
+  videoWorksSubtitle: '用镜头记录流动的时光',
+  videoSeriesEyebrow: '视频系列',
+  videoSeriesTitle: '流动叙事，按帧成诗',
+  videoSeriesSubtitle: '按主题整理的视频作品集，每一系列都是一段独立的影像记忆',
+  videoCategoriesEyebrow: '更多系列',
+  videoCategoriesTitle: '流动叙事，继续探索',
+  aboutEyebrow: '关于摄影师',
+  aboutTitle: '以光影为笔，写静默的诗',
+  aboutBody:
+    '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。',
+  aboutQuote: '摄影是时间的静默诗行。',
+  aboutQuoteAuthor: '—— Atops 鹿野',
+  aboutPortraitUrl: '',
+  bioEyebrow: '个人介绍',
+  bioTitle: '以光影为笔，写静默的诗',
+  bioBody:
+    '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。\n\n毕业于北京电影学院摄影系，作品曾发表于《国家地理》《中国摄影》等刊物，获索尼世界摄影奖、哈苏大师赛决赛等荣誉。现居北京，长期关注人与自然的关系。',
+  bioPhilosophy:
+    '我的创作哲学是「少即是多」。在繁复的世界里，寻找最本质的构图与光影。每一张照片都是一次减法——减去多余的元素，留下情感的核心。',
+  bioManifesto:
+    '我想用影像证明：静默比喧嚣更有力量，等待比追逐更接近真实。',
+  profileName: '鹿野',
+  profileStageName: 'Atops 鹿野',
+  profileBirthday: '',
+  profileLocation: '北京',
+  profileStyle: '风光 / 人像 / 街头纪实',
+  profileExpertise: '商业人像 / 风光摄影 / 街头纪实',
+  resumeExperience:
+    '2015 - 毕业于北京电影学院摄影系\n2017 - 加入国家地理青年摄影师计划\n2020 - 创立 Atops 光影工作室\n2023 - 担任某摄影大赛评委',
+  resumeAwards:
+    '2018 - 索尼世界摄影奖 风景类 入围\n2020 - 哈苏大师赛 决赛选手\n2022 - 中国摄影金像奖 提名\n2024 - IPA 国际摄影奖 荣誉奖',
+  resumeExhibitions:
+    '2019 - 《光影诗行》个展 · 北京三影堂\n2021 - 《大地沉默》群展 · 上海摄影艺术中心\n2023 - 《时间的形状》双个展 · 成都当代影像馆',
+  statsEyebrow: '数字里的旅程',
+  statsTitle: '十年光影，万里山河',
+  statsArtworksLabel: '幅作品',
+  statsSeriesLabel: '个系列',
+  statsCitiesLabel: '座城市',
+  statsCountriesLabel: '个国家',
+  ctaTitle: '让我们一起，创造美好的事物。',
+  ctaSubtitle: '无论是商业拍摄、艺术合作，还是只是想聊聊光影 —— 我都很期待与你相遇。',
+  ctaButtonText: '开始一段光影合作',
+  cooperationEyebrow: '商业合作',
+  cooperationTitle: '以光为媒，共赴创作',
+  cooperationScope: '商业拍摄\n品牌合作\n旅拍约拍\n影像策展',
+  cooperationEmail: 'hello@atops-studio.com',
+  cooperationWechat: 'Atops-Studio',
+  cooperationPhone: '+86 138-0000-0000',
+  cooperationProcess: '1. 需求沟通 - 了解您的项目背景与拍摄需求\n2. 方案报价 - 出具拍摄方案与报价\n3. 确认档期 - 签订合同、确定拍摄时间\n4. 现场拍摄 - 专业团队执行拍摄\n5. 后期交付 - 精修成片按时交付',
+  footerCopyright: '© 2024 Atops鹿野工作室',
+};
+
+interface PortraitUploadFieldProps {
+  value: string;
+  onChange: (url: string) => void;
+}
+
+const PortraitUploadField: React.FC<PortraitUploadFieldProps> = ({ value, onChange }) => {
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile } = useUploadFile();
+
+  const handleFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast.error('请上传图片文件');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('图片大小不能超过 5MB');
+      return;
+    }
+    try {
+      setUploading(true);
+      const url = await uploadFile(file);
+      onChange(url);
+      toast.success('上传成功');
+    } catch (err: unknown) {
+      logger.error('[PortraitUpload] upload failed:', err);
+      toast.error('上传失败，请重试');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemove = () => {
+    onChange('');
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  return (
+    <div className="space-y-3">
+      {value ? (
+        <div className="relative inline-block overflow-hidden rounded-sm border border-border">
+          <Image
+            src={value}
+            alt="个人形象照预览"
+            className="h-64 w-auto object-cover"
+          />
+          <button
+            type="button"
+            onClick={handleRemove}
+            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-black/80"
+            aria-label="删除图片，恢复默认"
+          >
+            <X size={16} strokeWidth={1.5} />
+          </button>
+        </div>
+      ) : (
+        <div
+          className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border bg-muted/30 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5"
+          onClick={() => inputRef.current?.click()}
+        >
+          <Upload size={24} strokeWidth={1.5} />
+          <span className="text-sm">点击上传个人形象照</span>
+          <span className="text-xs text-muted-foreground/70">建议 4:5 竖构图，不超过 5MB</span>
+        </div>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        disabled={uploading}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleFile(file);
+        }}
+      />
+      {uploading && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <ShutterSpinner size={14} className="animate-spin" />
+          上传中…
+        </div>
+      )}
+    </div>
+  );
+};
+
+const HomepageCopyPanel: React.FC = () => {
+  const queryClient = useQueryClient();
+  const { data: copy, isLoading } = useQuery({
+    queryKey: ['homepage-copy'],
+    queryFn: portfolio.getHomepageCopy,
+  });
+
+  const [form, setForm] = useState<HomepageCopy>(DEFAULT_HOMEPAGE_COPY);
+
+  useEffect(() => {
+    if (copy) {
+      setForm(copy);
+    }
+  }, [copy]);
+
+  const mutation = useMutation({
+    mutationFn: portfolio.updateHomepageCopy,
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['homepage-copy'], data);
+      queryClient.invalidateQueries({ queryKey: ['homepage-copy'] });
+      toast.success('首页文案已保存');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || '保存失败');
+    },
+  });
+
+  const handleSave = () => {
+    mutation.mutate(form);
+  };
+
+  const handleReset = () => {
+    setForm(DEFAULT_HOMEPAGE_COPY);
+    toast.info('已恢复默认文案，点击保存才会生效');
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8 max-w-3xl">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="space-y-4">
+            <Skeleton className="h-6 w-40" />
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((__, j) => (
+                <div key={j} className="space-y-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl space-y-10">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl">首页文案</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            自定义首页所有文字内容，修改后前台刷新立即生效
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={handleReset}>
+          恢复默认
+        </Button>
+      </div>
+
+      {HOMEPAGE_COPY_SECTIONS.map((section) => (
+        <div key={section.title} className="space-y-5">
+          <div className="border-b border-border pb-3">
+            <h3 className="font-display text-xl font-medium">{section.title}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {section.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {section.fields.map((field) => (
+              <div
+                key={field.key}
+                className={cn(
+                  'space-y-2',
+                  (field.multiline || field.fullWidth) && 'md:col-span-2',
+                )}
+              >
+                <Label htmlFor={`copy-${field.key}`}>{field.label}</Label>
+                {field.type === 'image' ? (
+                  <PortraitUploadField
+                    value={form[field.key] as string}
+                    onChange={(url) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: url,
+                      }))
+                    }
+                  />
+                ) : field.multiline ? (
+                  <Textarea
+                    id={`copy-${field.key}`}
+                    value={form[field.key]}
+                    rows={field.rows || 3}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                    className="resize-y"
+                  />
+                ) : (
+                  <Input
+                    id={`copy-${field.key}`}
+                    value={form[field.key]}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+                {field.hint && (
+                  <p className="text-xs text-muted-foreground">{field.hint}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div className="flex items-center gap-3 pt-4">
+        <Button onClick={handleSave} disabled={mutation.isPending}>
+          {mutation.isPending && (
+            <ShutterSpinner size={16} className="mr-2 animate-spin" />
+          )}
+          保存文案
+        </Button>
+        {mutation.isSuccess && (
+          <span className="text-sm text-primary">已保存</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ProfileCopyPanel: React.FC = () => {
+  const queryClient = useQueryClient();
+  const { data: copy, isLoading } = useQuery({
+    queryKey: ['homepage-copy'],
+    queryFn: portfolio.getHomepageCopy,
+  });
+
+  const [form, setForm] = useState<HomepageCopy>(DEFAULT_HOMEPAGE_COPY);
+
+  useEffect(() => {
+    if (copy) {
+      setForm(copy);
+    }
+  }, [copy]);
+
+  const mutation = useMutation({
+    mutationFn: portfolio.updateHomepageCopy,
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['homepage-copy'], data);
+      queryClient.invalidateQueries({ queryKey: ['homepage-copy'] });
+      toast.success('个人档案已保存');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || '保存失败');
+    },
+  });
+
+  const handleSave = () => {
+    mutation.mutate(form);
+  };
+
+  const handleReset = () => {
+    setForm(DEFAULT_HOMEPAGE_COPY);
+    toast.info('已恢复默认内容，点击保存才会生效');
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8 max-w-3xl">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="space-y-4">
+            <Skeleton className="h-6 w-40" />
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((__, j) => (
+                <div key={j} className="space-y-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl space-y-10">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl">个人档案</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            管理摄影师个人形象、基本信息、简介与履历，修改后前台关于页立即生效
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={handleReset}>
+          恢复默认
+        </Button>
+      </div>
+
+      {PROFILE_COPY_SECTIONS.map((section) => (
+        <div key={section.title} className="space-y-5">
+          <div className="border-b border-border pb-3">
+            <h3 className="font-display text-xl font-medium">{section.title}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {section.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {section.fields.map((field) => (
+              <div
+                key={field.key}
+                className={cn(
+                  'space-y-2',
+                  (field.multiline || field.fullWidth) && 'md:col-span-2',
+                )}
+              >
+                <Label htmlFor={`profile-${field.key}`}>{field.label}</Label>
+                {field.type === 'image' ? (
+                  <PortraitUploadField
+                    value={form[field.key] as string}
+                    onChange={(url) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: url,
+                      }))
+                    }
+                  />
+                ) : field.multiline ? (
+                  <Textarea
+                    id={`profile-${field.key}`}
+                    value={form[field.key]}
+                    rows={field.rows || 3}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                  />
+                ) : (
+                  <Input
+                    id={`profile-${field.key}`}
+                    value={form[field.key]}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+                {field.hint && (
+                  <p className="text-xs text-muted-foreground">{field.hint}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div className="flex items-center gap-4 pt-4 border-t border-border">
+        <Button onClick={handleSave} disabled={mutation.isPending}>
+          {mutation.isPending ? '保存中…' : '保存'}
+        </Button>
+        {mutation.isSuccess && (
+          <span className="text-sm text-primary">已保存</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const CooperationPanel: React.FC = () => {
+  const queryClient = useQueryClient();
+  const { data: copy, isLoading } = useQuery({
+    queryKey: ['homepage-copy'],
+    queryFn: portfolio.getHomepageCopy,
+  });
+
+  const [form, setForm] = useState<HomepageCopy>(DEFAULT_HOMEPAGE_COPY);
+
+  useEffect(() => {
+    if (copy) {
+      setForm(copy);
+    }
+  }, [copy]);
+
+  const mutation = useMutation({
+    mutationFn: portfolio.updateHomepageCopy,
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['homepage-copy'], data);
+      queryClient.invalidateQueries({ queryKey: ['homepage-copy'] });
+      toast.success('商业合作内容已保存');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || '保存失败');
+    },
+  });
+
+  const handleSave = () => {
+    mutation.mutate(form);
+  };
+
+  const handleReset = () => {
+    setForm(DEFAULT_HOMEPAGE_COPY);
+    toast.info('已恢复默认内容，点击保存才会生效');
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8 max-w-3xl">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="space-y-4">
+            <Skeleton className="h-6 w-40" />
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((__, j) => (
+                <div key={j} className="space-y-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-10 w-full rounded-md" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl space-y-10">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl">商业合作</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            管理商业合作页全部内容：合作范围、联系方式、合作流程，修改后前台立即生效
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={handleReset}>
+          恢复默认
+        </Button>
+      </div>
+
+      {COOPERATION_COPY_SECTIONS.map((section) => (
+        <div key={section.title} className="space-y-5">
+          <div className="border-b border-border pb-3">
+            <h3 className="font-display text-xl font-medium">{section.title}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {section.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {section.fields.map((field) => (
+              <div
+                key={field.key}
+                className={cn(
+                  'space-y-2',
+                  (field.multiline || field.fullWidth) && 'md:col-span-2',
+                )}
+              >
+                <Label htmlFor={`coop-${field.key}`}>{field.label}</Label>
+                {field.multiline ? (
+                  <Textarea
+                    id={`coop-${field.key}`}
+                    value={form[field.key]}
+                    rows={field.rows || 3}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                    className="resize-y"
+                  />
+                ) : (
+                  <Input
+                    id={`coop-${field.key}`}
+                    value={form[field.key]}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+                {field.hint && (
+                  <p className="text-xs text-muted-foreground">{field.hint}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div className="flex items-center gap-3 pt-4">
+        <Button onClick={handleSave} disabled={mutation.isPending}>
+          {mutation.isPending && (
+            <ShutterSpinner size={16} className="mr-2 animate-spin" />
+          )}
+          保存内容
+        </Button>
+        {mutation.isSuccess && (
+          <span className="text-sm text-primary">已保存</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ---------- Hero Carousel Panel ---------- */
+
+interface HeroSlideForm {
+  mediaType: 'image' | 'video';
+  mediaUrl: string;
+  thumbnailUrl: string;
+  title: string;
+  subtitle: string;
+}
+
+const HERO_SLIDE_FORM_INIT: HeroSlideForm = {
+  mediaType: 'image',
+  mediaUrl: '',
+  thumbnailUrl: '',
+  title: '',
+  subtitle: '',
+};
+
+const HeroCarouselPanel: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingSlide, setEditingSlide] = useState<HeroSlide | null>(null);
+  const [form, setForm] = useState<HeroSlideForm>(HERO_SLIDE_FORM_INIT);
+  const [deleteTarget, setDeleteTarget] = useState<HeroSlide | null>(null);
+
+  const { data: slides, isLoading } = useQuery({
+    queryKey: ['hero-slides'],
+    queryFn: () => portfolio.getHeroSlides(),
+  });
+
+  const sortedSlides = slides
+    ? [...slides].sort((a: HeroSlide, b: HeroSlide) => a.sortOrder - b.sortOrder)
+    : [];
+
+  const createMutation = useMutation({
+    mutationFn: (body: CreateHeroSlideRequest) => portfolio.createHeroSlide(body),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+      toast.success('轮播项已创建');
+      setDialogOpen(false);
+      setForm(HERO_SLIDE_FORM_INIT);
+    },
+    onError: (err: Error) => {
+      toast.error(getErrMsg(err));
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateHeroSlideRequest }) =>
+      portfolio.updateHeroSlide(id, body),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+      toast.success('轮播项已更新');
+      setDialogOpen(false);
+      setEditingSlide(null);
+    },
+    onError: (err: Error) => {
+      toast.error(getErrMsg(err));
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      portfolio.updateHeroSlide(id, { isActive }),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+    },
+    onError: (err: Error) => {
+      toast.error(getErrMsg(err));
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+    },
+  });
+
+  const reorderMutation = useMutation({
+    mutationFn: (items: { id: string; sortOrder: number }[]) =>
+      portfolio.reorderHeroSlides({ items }),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+    },
+    onError: (err: Error) => {
+      toast.error(getErrMsg(err));
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => portfolio.deleteHeroSlide(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
+      toast.success('轮播项已删除');
+      setDeleteTarget(null);
+    },
+    onError: (err: Error) => {
+      toast.error(getErrMsg(err));
+    },
+  });
+
+  const handleOpenCreate = () => {
+    setEditingSlide(null);
+    setForm(HERO_SLIDE_FORM_INIT);
+    setDialogOpen(true);
+  };
+
+  const handleOpenEdit = (slide: HeroSlide) => {
+    setEditingSlide(slide);
+    setForm({
+      mediaType: slide.mediaType,
+      mediaUrl: slide.mediaUrl,
+      thumbnailUrl: slide.thumbnailUrl || '',
+      title: slide.title || '',
+      subtitle: slide.subtitle || '',
+    });
+    setDialogOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!form.mediaUrl.trim()) {
+      toast.error('请填写媒体地址');
+      return;
+    }
+    if (editingSlide) {
+      updateMutation.mutate({
+        id: editingSlide.id,
+        body: {
+          mediaUrl: form.mediaUrl,
+          thumbnailUrl: form.thumbnailUrl || undefined,
+          title: form.title || undefined,
+          subtitle: form.subtitle || undefined,
+        },
+      });
+    } else {
+      createMutation.mutate({
+        mediaType: form.mediaType,
+        mediaUrl: form.mediaUrl,
+        thumbnailUrl: form.thumbnailUrl || undefined,
+        title: form.title || undefined,
+        subtitle: form.subtitle || undefined,
+      });
+    }
+  };
+
+  const handleMove = (index: number, direction: 'up' | 'down') => {
+    if (!sortedSlides.length) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= sortedSlides.length) return;
+
+    const newSlides = [...sortedSlides];
+    [newSlides[index], newSlides[targetIndex]] = [newSlides[targetIndex], newSlides[index]];
+
+    const reorderItems = newSlides.map((slide: HeroSlide, i: number) => ({
+      id: slide.id,
+      sortOrder: i + 1,
+    }));
+    reorderMutation.mutate(reorderItems);
+  };
+
+  const handleToggle = (slide: HeroSlide, isActive: boolean) => {
+    toggleMutation.mutate({ id: slide.id, isActive });
+  };
+
+  const handleDelete = (slide: HeroSlide) => {
+    setDeleteTarget(slide);
+  };
+
+  const confirmDelete = () => {
+    if (deleteTarget) {
+      deleteMutation.mutate(deleteTarget.id);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 max-w-4xl">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 p-4 border border-border rounded">
+            <Skeleton className="h-20 w-36 rounded" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-60" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl">Hero 轮播</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            管理首页首屏轮播的图片或视频，支持调整顺序，修改后前台立即生效
+          </p>
+        </div>
+        <Button onClick={handleOpenCreate}>
+          <Plus className="h-4 w-4 mr-1" />
+          新增轮播项
+        </Button>
+      </div>
+
+      {sortedSlides.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded">
+          <Images className="h-12 w-12 text-muted-foreground/40 mb-3" />
+          <p className="text-muted-foreground">暂无轮播项</p>
+          <p className="text-sm text-muted-foreground/70 mt-1">
+            点击右上角「新增轮播项」开始添加
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {sortedSlides.map((slide: HeroSlide, index: number) => (
+            <div
+              key={slide.id}
+              className="flex items-center gap-4 p-4 border border-border bg-card hover-elevate transition-colors"
+            >
+              {/* Thumbnail */}
+              <div className="relative w-36 h-20 flex-shrink-0 overflow-hidden bg-muted">
+                {slide.mediaType === 'image' ? (
+                  <Image
+                    src={slide.thumbnailUrl || slide.mediaUrl}
+                    alt={slide.title || '轮播图'}
+                    fill
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-muted">
+                    <Play className="h-8 w-8 text-muted-foreground/60" />
+                  </div>
+                )}
+              </div>
+
+              {/* Content */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded">
+                    {slide.mediaType === 'image' ? '图片' : '视频'}
+                  </span>
+                  {!slide.isActive && (
+                    <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground/60 rounded">
+                      已停用
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-medium truncate">{slide.title || '（无标题）'}</h4>
+                <p className="text-sm text-muted-foreground truncate">
+                  {slide.subtitle || '（无副标题）'}
+                </p>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="上移"
+                  disabled={index === 0 || reorderMutation.isPending}
+                  onClick={() => handleMove(index, 'up')}
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="下移"
+                  disabled={index === sortedSlides.length - 1 || reorderMutation.isPending}
+                  onClick={() => handleMove(index, 'down')}
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+                <div className="w-px h-6 bg-border mx-1" />
+                <Switch
+                  checked={slide.isActive}
+                  onCheckedChange={(checked) => handleToggle(slide, checked)}
+                  aria-label="启用停用"
+                  disabled={toggleMutation.isPending}
+                />
+                <div className="w-px h-6 bg-border mx-1" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="编辑"
+                  onClick={() => handleOpenEdit(slide)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="删除"
+                  onClick={() => handleDelete(slide)}
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Create / Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingSlide ? '编辑轮播项' : '新增轮播项'}
+            </DialogTitle>
+            <DialogDescription>
+              {editingSlide
+                ? '修改轮播项的媒体地址和文案'
+                : '添加一张新的轮播图片或视频'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {!editingSlide && (
+              <div className="space-y-2">
+                <Label>类型</Label>
+                <Select
+                  value={form.mediaType}
+                  onValueChange={(v) =>
+                    setForm((prev) => ({ ...prev, mediaType: v as 'image' | 'video' }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="image">图片</SelectItem>
+                    <SelectItem value="video">视频</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="hero-media-url">媒体地址</Label>
+              <Input
+                id="hero-media-url"
+                placeholder="https://..."
+                value={form.mediaUrl}
+                onChange={(e) => setForm((prev) => ({ ...prev, mediaUrl: e.target.value }))}
+              />
+              <p className="text-xs text-muted-foreground">
+                粘贴图片或视频的完整 URL
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="hero-thumb-url">缩略图地址（可选）</Label>
+              <Input
+                id="hero-thumb-url"
+                placeholder="https://..."
+                value={form.thumbnailUrl}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, thumbnailUrl: e.target.value }))
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                视频类型建议填写，用于后台列表预览
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="hero-title">标题</Label>
+              <Input
+                id="hero-title"
+                placeholder="轮播标题"
+                value={form.title}
+                onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="hero-subtitle">副标题</Label>
+              <Textarea
+                id="hero-subtitle"
+                placeholder="轮播副标题"
+                value={form.subtitle}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, subtitle: e.target.value }))
+                }
+                rows={2}
+                className="resize-y"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSubmit} disabled={isSubmitting}>
+              {isSubmitting && (
+                <ShutterSpinner size={14} className="mr-2 animate-spin" />
+              )}
+              {editingSlide ? '保存修改' : '创建'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirm */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除轮播项「{deleteTarget?.title || '未命名'}」吗？此操作不可撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {deleteMutation.isPending && (
+                <ShutterSpinner size={14} className="mr-2 animate-spin" />
+              )}
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+};
+
+/* ---------- Artwork Upload / Edit Dialog ---------- */
+
+interface ArtworkFormData {
+  title: string;
+  description: string;
+  seriesId: string;
+  categoryId: string;
+  location: string;
+  latitude: string;
+  longitude: string;
+  shotDirection: string;
+  shotAltitude: string;
+  shotAngle: string;
+  cameraPositionDesc: string;
+  takenAt: string;
+  sortOrder: string;
+}
+
+const ARTWORK_FORM_INIT: ArtworkFormData = {
+  title: '',
+  description: '',
+  seriesId: '',
+  categoryId: '',
+  location: '',
+  latitude: '',
+  longitude: '',
+  shotDirection: '',
+  shotAltitude: '',
+  shotAngle: '',
+  cameraPositionDesc: '',
+  takenAt: '',
+  sortOrder: '',
+};
+
+interface ArtworkDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  editItem?: Artwork | null;
+  seriesList: Series[];
+  categoryList: Category[];
+  onCreate: (body: CreateArtworkRequest, file: File, rawFile: File | null) => Promise<void>;
+  onUpdate: (id: string, body: UpdateArtworkRequest) => Promise<void>;
+}
+
+const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
+  open,
+  onOpenChange,
+  editItem,
+  seriesList,
+  categoryList,
+  onCreate,
+  onUpdate,
+}) => {
+  const isEdit = !!editItem;
+  const [form, setForm] = useState<ArtworkFormData>(ARTWORK_FORM_INIT);
+  const [file, setFile] = useState<File | null>(null);
+  const [rawFile, setRawFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  const [isDragging, setIsDragging] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [metadata, setMetadata] = useState<MediaMetadata | null>(null);
+  const [metadataLoading, setMetadataLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      if (editItem) {
+        setForm({
+          title: editItem.title,
+          description: editItem.description || '',
+          seriesId: editItem.seriesId || '',
+          categoryId: editItem.categoryId || '',
+          location: editItem.location || '',
+          latitude: editItem.latitude != null ? String(editItem.latitude) : '',
+          longitude: editItem.longitude != null ? String(editItem.longitude) : '',
+          shotDirection: editItem.shotDirection != null ? String(editItem.shotDirection) : '',
+          shotAltitude: editItem.shotAltitude != null ? String(editItem.shotAltitude) : '',
+          shotAngle: editItem.shotAngle != null ? String(editItem.shotAngle) : '',
+          cameraPositionDesc: editItem.cameraPositionDesc || '',
+          takenAt: editItem.takenAt ? editItem.takenAt.slice(0, 10) : '',
+          sortOrder: String(editItem.sortOrder ?? ''),
+        });
+        setPreviewUrl(editItem.imageUrl);
+        setFile(null);
+        setMediaType(editItem.mediaType);
+        setMetadata(editItem.width && editItem.height
+          ? {
+              width: editItem.width,
+              height: editItem.height!,
+              durationSeconds: editItem.durationSeconds ?? undefined,
+              fps: editItem.fps ?? undefined,
+              quality: (editItem.quality as MediaMetadata['quality']) || 'FHD',
+            }
+          : null);
+      } else {
+        setForm(ARTWORK_FORM_INIT);
+        setFile(null);
+        setRawFile(null);
+        setPreviewUrl('');
+        setMediaType('image');
+        setMetadata(null);
+      }
+    }
+  }, [open, editItem]);
+
+  useEffect(() => {
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+  }, [file]);
+
+  const handleFile = useCallback(async (f: File | null) => {
+    if (!f) return;
+    const err = mediaType === 'image'
+      ? validateArtworkImageFile(f)
+      : validateArtworkVideoFile(f);
+    if (err) {
+      toast.error(err);
+      return;
+    }
+    setFile(f);
+    setRawFile(null);
+    setMediaType(f.type.startsWith('video/') ? 'video' : 'image');
+    setMetadata(null);
+    setMetadataLoading(true);
+    try {
+      const isVideo = f.type.startsWith('video/');
+      const meta = isVideo
+        ? await readVideoMetadata(f)
+        : await readImageMetadata(f);
+      setMetadata(meta);
+      setForm((prev) => ({
+        ...prev,
+        takenAt: prev.takenAt || meta.takenAt ? meta.takenAt?.slice(0, 10) || prev.takenAt : '',
+        location: prev.location || meta.location || '',
+      }));
+    } catch (err) {
+      logger.error('读取媒体元数据失败', err);
+    } finally {
+      setMetadataLoading(false);
+    }
+  }, [mediaType]);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const f = e.dataTransfer.files?.[0];
+      if (f) handleFile(f);
+    },
+    [handleFile],
+  );
+
+  const handleSubmit = async () => {
+    if (!form.title.trim()) {
+      toast.error('请输入标题');
+      return;
+    }
+    if (isEdit) {
+      const body: UpdateArtworkRequest = {
+        title: form.title.trim(),
+        description: form.description || undefined,
+        seriesId: form.seriesId || null,
+        categoryId: form.categoryId || null,
+        location: form.location || undefined,
+        latitude: form.latitude ? Number(form.latitude) : null,
+        longitude: form.longitude ? Number(form.longitude) : null,
+        shotDirection: form.shotDirection ? Number(form.shotDirection) : null,
+        shotAltitude: form.shotAltitude ? Number(form.shotAltitude) : null,
+        shotAngle: form.shotAngle ? Number(form.shotAngle) : null,
+        cameraPositionDesc: form.cameraPositionDesc || undefined,
+        takenAt: form.takenAt || undefined,
+      };
+      if (form.sortOrder) body.sortOrder = Number(form.sortOrder);
+      setSubmitting(true);
+      try {
+        await onUpdate(editItem!.id, body);
+        onOpenChange(false);
+      } catch (err) {
+        logger.error('更新作品失败', err);
+        toast.error(getErrMsg(err));
+      } finally {
+        setSubmitting(false);
+      }
+    } else {
+      if (!file) {
+        toast.error('请选择要上传的文件');
+        return;
+      }
+      const body: CreateArtworkRequest = {
+        title: form.title.trim(),
+        description: form.description || undefined,
+        imageUrl: '', // will be set after upload
+        mediaType,
+        width: metadata?.width,
+        height: metadata?.height,
+        durationSeconds: metadata?.durationSeconds,
+        fps: metadata?.fps,
+        quality: metadata?.quality,
+        fileSize: metadata?.fileSize,
+        cameraModel: metadata?.cameraModel,
+        lensModel: metadata?.lensModel,
+        aperture: metadata?.aperture,
+        shutterSpeed: metadata?.shutterSpeed,
+        iso: metadata?.iso,
+        focalLength: metadata?.focalLength,
+        exposureCompensation: metadata?.exposureCompensation,
+        whiteBalance: metadata?.whiteBalance,
+        seriesId: form.seriesId || undefined,
+        categoryId: form.categoryId || undefined,
+        location: form.location || undefined,
+        latitude: form.latitude ? Number(form.latitude) : null,
+        longitude: form.longitude ? Number(form.longitude) : null,
+        shotDirection: form.shotDirection ? Number(form.shotDirection) : null,
+        shotAltitude: form.shotAltitude ? Number(form.shotAltitude) : null,
+        shotAngle: form.shotAngle ? Number(form.shotAngle) : null,
+        cameraPositionDesc: form.cameraPositionDesc || undefined,
+        takenAt: form.takenAt || undefined,
+      };
+      if (form.sortOrder) body.sortOrder = Number(form.sortOrder);
+      setSubmitting(true);
+      try {
+        await onCreate(body, file, rawFile);
+        onOpenChange(false);
+      } catch (err) {
+        logger.error('上传作品失败', err);
+        toast.error(getErrMsg(err));
+      } finally {
+        setSubmitting(false);
+      }
+    }
+  };
+
+  const isVideo = previewUrl && mediaType === 'video';
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl">
+            {isEdit ? '编辑作品' : '上传作品'}
+          </DialogTitle>
+          <DialogDescription>
+            {isEdit ? '修改作品信息' : '上传图片或视频作品到作品集'}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {!isEdit && (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMediaType('image');
+                  setFile(null);
+                  setPreviewUrl('');
+                }}
+                className={cn(
+                  'flex-1 rounded-md border px-4 py-2 text-sm font-medium transition-colors',
+                  mediaType === 'image'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border text-muted-foreground hover:border-primary/60',
+                )}
+              >
+                图片作品
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMediaType('video');
+                  setFile(null);
+                  setPreviewUrl('');
+                }}
+                className={cn(
+                  'flex-1 rounded-md border px-4 py-2 text-sm font-medium transition-colors',
+                  mediaType === 'video'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border text-muted-foreground hover:border-primary/60',
+                )}
+              >
+                视频作品
+              </button>
+            </div>
+          )}
+
+          {/* Upload area */}
+          {!isEdit && (
+            <div
+              className={cn(
+                'relative flex flex-col items-center justify-center border-2 border-dashed rounded-md p-8 transition-colors cursor-pointer',
+                isDragging
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/60 hover:bg-accent/30',
+              )}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={mediaType === 'image' ? '.jpg,.jpeg' : '.mp4,.mov'}
+                className="hidden"
+                onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+              />
+              {previewUrl ? (
+                <div className="relative w-full">
+                  {isVideo ? (
+                    <video
+                      src={previewUrl}
+                      controls
+                      className="w-full max-h-64 object-contain rounded-sm bg-black/5"
+                    />
+                  ) : (
+                    <Image
+                      src={previewUrl}
+                      alt="预览"
+                      width={600}
+                      height={400}
+                      className="w-full max-h-64 object-contain rounded-sm"
+                    />
+                  )}
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="absolute top-2 right-2 h-7 w-7"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFile(null);
+                      setPreviewUrl('');
+                    }}
+                    aria-label="移除文件"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <Upload className="h-8 w-8 text-muted-foreground" />
+                  <p className="text-sm font-medium">拖拽文件到这里，或点击选择</p>
+                  <p className="text-xs text-muted-foreground">
+                    {mediaType === 'image'
+                      ? '支持 jpg、jpeg 格式'
+                      : '支持 mp4、mov 格式'}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {isEdit && editItem && (
+            <div className="relative w-full">
+              {editItem.mediaType === 'video' ? (
+                <video
+                  src={editItem.imageUrl}
+                  controls
+                  className="w-full max-h-48 object-contain rounded-sm bg-black/5"
+                />
+              ) : (
+                <Image
+                  src={editItem.imageUrl}
+                  alt={editItem.title}
+                  width={600}
+                  height={400}
+                  className="w-full max-h-48 object-contain rounded-sm"
+                />
+              )}
+            </div>
+          )}
+
+          {/* Form fields */}
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="art-title">标题 *</Label>
+              <Input
+                id="art-title"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                placeholder="作品标题"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="art-desc">描述</Label>
+              <Textarea
+                id="art-desc"
+                value={form.description}
+                onChange={(e) =>
+                  setForm({ ...form, description: e.target.value })
+                }
+                placeholder="作品描述（可选）"
+                rows={3}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="art-series">所属系列</Label>
+                <Select
+                  value={form.seriesId}
+                  onValueChange={(v) => setForm({ ...form, seriesId: v })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="选择系列" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">无</SelectItem>
+                    {seriesList.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.titleZh}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="art-category">所属分类</Label>
+                <Select
+                  value={form.categoryId}
+                  onValueChange={(v) => setForm({ ...form, categoryId: v })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="选择分类" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">无</SelectItem>
+                    {categoryList.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.nameZh}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="art-location">拍摄地点</Label>
+                <Input
+                  id="art-location"
+                  value={form.location}
+                  onChange={(e) =>
+                    setForm({ ...form, location: e.target.value })
+                  }
+                  placeholder="如：冰岛"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="art-lat">纬度</Label>
+                <Input
+                  id="art-lat"
+                  type="number"
+                  step="0.000001"
+                  value={form.latitude}
+                  onChange={(e) =>
+                    setForm({ ...form, latitude: e.target.value })
+                  }
+                  placeholder="如：64.9631"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="art-lng">经度</Label>
+                <Input
+                  id="art-lng"
+                  type="number"
+                  step="0.000001"
+                  value={form.longitude}
+                  onChange={(e) =>
+                    setForm({ ...form, longitude: e.target.value })
+                  }
+                  placeholder="如：-19.0208"
+                />
+              </div>
+            </div>
+
+            <Collapsible className="border border-border rounded-md p-3">
+              <CollapsibleTrigger className="group flex w-full items-center justify-between text-sm font-medium">
+                <span>拍摄机位</span>
+                <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-3 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-shot-direction">拍摄朝向</Label>
+                    <Input
+                      id="art-shot-direction"
+                      type="number"
+                      min={0}
+                      max={360}
+                      step="0.1"
+                      value={form.shotDirection}
+                      onChange={(e) =>
+                        setForm({ ...form, shotDirection: e.target.value })
+                      }
+                      placeholder="0-360 度"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-shot-altitude">机位海拔</Label>
+                    <Input
+                      id="art-shot-altitude"
+                      type="number"
+                      step="0.1"
+                      value={form.shotAltitude}
+                      onChange={(e) =>
+                        setForm({ ...form, shotAltitude: e.target.value })
+                      }
+                      placeholder="单位：米"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="art-shot-angle">俯仰角</Label>
+                    <Input
+                      id="art-shot-angle"
+                      type="number"
+                      step="0.1"
+                      value={form.shotAngle}
+                      onChange={(e) =>
+                        setForm({ ...form, shotAngle: e.target.value })
+                      }
+                      placeholder="正值仰拍 / 负值俯拍"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="art-camera-position-desc">机位描述</Label>
+                  <Textarea
+                    id="art-camera-position-desc"
+                    rows={3}
+                    value={form.cameraPositionDesc}
+                    onChange={(e) =>
+                      setForm({ ...form, cameraPositionDesc: e.target.value })
+                    }
+                    placeholder="描述机位环境、取景角度等细节"
+                  />
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="art-date">拍摄日期</Label>
+                <Input
+                  id="art-date"
+                  type="date"
+                  value={form.takenAt}
+                  onChange={(e) =>
+                    setForm({ ...form, takenAt: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="art-sort">排序序号</Label>
+                <Input
+                  id="art-sort"
+                  type="number"
+                  value={form.sortOrder}
+                  onChange={(e) =>
+                    setForm({ ...form, sortOrder: e.target.value })
+                  }
+                  placeholder="数字越小越靠前"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            取消
+          </Button>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting && (
+              <ShutterSpinner size={16} className="animate-spin" />
+            )}
+            {isEdit ? '保存修改' : '上传'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/* ---------- Series Dialog ---------- */
+
+interface SeriesFormData {
+  titleZh: string;
+  titleEn: string;
+  description: string;
+  yearStart: string;
+  yearEnd: string;
+  sortOrder: string;
+  isFeatured: boolean;
+  mediaType: 'image' | 'video';
+}
+
+const SERIES_FORM_INIT: SeriesFormData = {
+  titleZh: '',
+  titleEn: '',
+  description: '',
+  yearStart: '',
+  yearEnd: '',
+  sortOrder: '',
+  isFeatured: false,
+  mediaType: 'image',
+};
+
+interface SeriesDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  editItem?: Series | null;
+  defaultMediaType?: 'image' | 'video';
+  onSubmit: (body: CreateSeriesRequest | UpdateSeriesRequest) => Promise<void>;
+}
+
+const SeriesDialog: React.FC<SeriesDialogProps> = ({
+  open,
+  onOpenChange,
+  editItem,
+  defaultMediaType = 'image',
+  onSubmit,
+}) => {
+  const isEdit = !!editItem;
+  const [form, setForm] = useState<SeriesFormData>(SERIES_FORM_INIT);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile } = useUploadFile();
+
+  useEffect(() => {
+    if (open) {
+      if (editItem) {
+        setForm({
+          titleZh: editItem.titleZh,
+          titleEn: editItem.titleEn,
+          description: editItem.description || '',
+          yearStart: editItem.yearStart ? String(editItem.yearStart) : '',
+          yearEnd: editItem.yearEnd ? String(editItem.yearEnd) : '',
+          sortOrder: String(editItem.sortOrder ?? ''),
+          isFeatured: editItem.isFeatured,
+          mediaType: editItem.mediaType,
+        });
+        setPreviewUrl(editItem.coverUrl);
+        setFile(null);
+      } else {
+        setForm({ ...SERIES_FORM_INIT, mediaType: defaultMediaType });
+        setFile(null);
+        setPreviewUrl('');
+      }
+    }
+  }, [open, editItem, defaultMediaType]);
+
+  useEffect(() => {
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+  }, [file]);
+
+  const handleSubmit = async () => {
+    if (!form.titleZh.trim()) {
+      toast.error('请输入中文名称');
+      return;
+    }
+    if (!isEdit && !file) {
+      toast.error('请上传封面图');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let coverUrl = editItem?.coverUrl || '';
+      if (file) {
+        coverUrl = await uploadFile(file);
+      }
+
+      const body: CreateSeriesRequest | UpdateSeriesRequest = {
+        titleZh: form.titleZh.trim(),
+        titleEn: form.titleEn.trim(),
+        description: form.description || '',
+        coverUrl,
+        isFeatured: form.isFeatured,
+        mediaType: form.mediaType,
+      };
+      if (form.yearStart) body.yearStart = Number(form.yearStart);
+      if (form.yearEnd) body.yearEnd = Number(form.yearEnd);
+      if (form.sortOrder) body.sortOrder = Number(form.sortOrder);
+
+      if (isEdit) {
+        const updateBody: UpdateSeriesRequest = { ...body };
+        if (!form.yearStart) updateBody.yearStart = null;
+        if (!form.yearEnd) updateBody.yearEnd = null;
+        await onSubmit(updateBody);
+      } else {
+        await onSubmit(body as CreateSeriesRequest);
+      }
+      onOpenChange(false);
+    } catch (err) {
+      logger.error('保存系列失败', err);
+      toast.error(getErrMsg(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl">
+            {isEdit ? '编辑系列' : '新建系列'}
+          </DialogTitle>
+          <DialogDescription>
+            系列是长期摄影项目，包含多幅相关作品
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Cover upload */}
+          <div
+            className="relative flex flex-col items-center justify-center border-2 border-dashed rounded-md p-6 transition-colors cursor-pointer hover:border-primary/60 hover:bg-accent/30"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                if (f && validateFile(f, 'image')) {
+                  toast.error('请上传图片格式文件');
+                  return;
+                }
+                setFile(f);
+              }}
+            />
+            {previewUrl ? (
+              <div className="relative w-full">
+                <Image
+                  src={previewUrl}
+                  alt="封面预览"
+                  width={500}
+                  height={375}
+                  className="w-full h-48 object-cover rounded-sm"
+                />
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="absolute top-2 right-2 h-7 w-7"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFile(null);
+                    if (!isEdit) setPreviewUrl('');
+                  }}
+                  aria-label="移除封面"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2 text-center">
+                <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                <p className="text-sm font-medium">点击上传封面图</p>
+                <p className="text-xs text-muted-foreground">
+                  建议比例 3:4，横图或竖图皆可
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ser-zh">中文名称 *</Label>
+              <Input
+                id="ser-zh"
+                value={form.titleZh}
+                onChange={(e) => setForm({ ...form, titleZh: e.target.value })}
+                placeholder="如：冰岛之旅"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ser-en">英文名称</Label>
+              <Input
+                id="ser-en"
+                value={form.titleEn}
+                onChange={(e) => setForm({ ...form, titleEn: e.target.value })}
+                placeholder="如：Iceland Journey"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ser-desc">描述</Label>
+            <Textarea
+              id="ser-desc"
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+              placeholder="系列介绍（可选）"
+              rows={3}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ser-ys">起始年份</Label>
+              <Input
+                id="ser-ys"
+                type="number"
+                value={form.yearStart}
+                onChange={(e) =>
+                  setForm({ ...form, yearStart: e.target.value })
+                }
+                placeholder="2020"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ser-ye">结束年份</Label>
+              <Input
+                id="ser-ye"
+                type="number"
+                value={form.yearEnd}
+                onChange={(e) =>
+                  setForm({ ...form, yearEnd: e.target.value })
+                }
+                placeholder="2024"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 items-center">
+            <div className="space-y-1.5">
+              <Label htmlFor="ser-sort">排序序号</Label>
+              <Input
+                id="ser-sort"
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) =>
+                  setForm({ ...form, sortOrder: e.target.value })
+                }
+                placeholder="数字越小越靠前"
+              />
+            </div>
+            <div className="flex items-center gap-2 pt-5">
+              <Checkbox
+                id="ser-featured"
+                checked={form.isFeatured}
+                onCheckedChange={(v) =>
+                  setForm({ ...form, isFeatured: !!v })
+                }
+              />
+              <Label htmlFor="ser-featured" className="cursor-pointer">
+                设为精选系列
+              </Label>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            取消
+          </Button>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting && (
+              <ShutterSpinner size={16} className="animate-spin" />
+            )}
+            {isEdit ? '保存修改' : '创建系列'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/* ---------- Category Dialog ---------- */
+
+interface CategoryFormData {
+  nameZh: string;
+  nameEn: string;
+  description: string;
+  sortOrder: string;
+  mediaType: 'image' | 'video';
+}
+
+const CATEGORY_FORM_INIT: CategoryFormData = {
+  nameZh: '',
+  nameEn: '',
+  description: '',
+  sortOrder: '',
+  mediaType: 'image',
+};
+
+interface CategoryDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  editItem?: Category | null;
+  defaultMediaType?: 'image' | 'video';
+  onSubmit: (
+    body: CreateCategoryRequest | UpdateCategoryRequest,
+  ) => Promise<void>;
+}
+
+const CategoryDialog: React.FC<CategoryDialogProps> = ({
+  open,
+  onOpenChange,
+  editItem,
+  defaultMediaType = 'image',
+  onSubmit,
+}) => {
+  const isEdit = !!editItem;
+  const [form, setForm] = useState<CategoryFormData>(CATEGORY_FORM_INIT);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile } = useUploadFile();
+
+  useEffect(() => {
+    if (open) {
+      if (editItem) {
+        setForm({
+          nameZh: editItem.nameZh,
+          nameEn: editItem.nameEn,
+          description: editItem.description || '',
+          sortOrder: String(editItem.sortOrder ?? ''),
+          mediaType: editItem.mediaType,
+        });
+        setPreviewUrl(editItem.coverUrl);
+        setFile(null);
+      } else {
+        setForm({ ...CATEGORY_FORM_INIT, mediaType: defaultMediaType });
+        setFile(null);
+        setPreviewUrl('');
+      }
+    }
+  }, [open, editItem, defaultMediaType]);
+
+  useEffect(() => {
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+  }, [file]);
+
+  const handleSubmit = async () => {
+    if (!form.nameZh.trim()) {
+      toast.error('请输入中文名称');
+      return;
+    }
+    if (!isEdit && !file) {
+      toast.error('请上传封面图');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let coverUrl = editItem?.coverUrl || '';
+      if (file) {
+        coverUrl = await uploadFile(file);
+      }
+
+      const body: CreateCategoryRequest | UpdateCategoryRequest = {
+        nameZh: form.nameZh.trim(),
+        nameEn: form.nameEn.trim(),
+        description: form.description || '',
+        coverUrl,
+        mediaType: form.mediaType,
+      };
+      if (form.sortOrder) body.sortOrder = Number(form.sortOrder);
+
+      await onSubmit(body);
+      onOpenChange(false);
+    } catch (err) {
+      logger.error('保存分类失败', err);
+      toast.error(getErrMsg(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl">
+            {isEdit ? '编辑分类' : '新建分类'}
+          </DialogTitle>
+          <DialogDescription>
+            分类用于松散地组织作品，如旅行风光、商业拍摄等
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div
+            className="relative flex flex-col items-center justify-center border-2 border-dashed rounded-md p-6 transition-colors cursor-pointer hover:border-primary/60 hover:bg-accent/30"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                if (f && validateFile(f, 'image')) {
+                  toast.error('请上传图片格式文件');
+                  return;
+                }
+                setFile(f);
+              }}
+            />
+            {previewUrl ? (
+              <div className="relative w-full">
+                <Image
+                  src={previewUrl}
+                  alt="封面预览"
+                  width={500}
+                  height={300}
+                  className="w-full h-40 object-cover rounded-sm"
+                />
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="absolute top-2 right-2 h-7 w-7"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFile(null);
+                    if (!isEdit) setPreviewUrl('');
+                  }}
+                  aria-label="移除封面"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2 text-center">
+                <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                <p className="text-sm font-medium">点击上传封面图</p>
+                <p className="text-xs text-muted-foreground">
+                  建议横版，宽高比 16:9
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="cat-zh">中文名称 *</Label>
+              <Input
+                id="cat-zh"
+                value={form.nameZh}
+                onChange={(e) => setForm({ ...form, nameZh: e.target.value })}
+                placeholder="如：旅行风光"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cat-en">英文名称</Label>
+              <Input
+                id="cat-en"
+                value={form.nameEn}
+                onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
+                placeholder="如：Travel"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-media">媒体类型</Label>
+            <Select
+              value={form.mediaType}
+              onValueChange={(v) => setForm({ ...form, mediaType: v as 'image' | 'video' })}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="image">图片</SelectItem>
+                <SelectItem value="video">视频</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-desc">描述</Label>
+            <Textarea
+              id="cat-desc"
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+              placeholder="分类介绍（可选）"
+              rows={2}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-sort">排序序号</Label>
+            <Input
+              id="cat-sort"
+              type="number"
+              value={form.sortOrder}
+              onChange={(e) =>
+                setForm({ ...form, sortOrder: e.target.value })
+              }
+              placeholder="数字越小越靠前"
+              className="w-40"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            取消
+          </Button>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting && (
+              <ShutterSpinner size={16} className="animate-spin" />
+            )}
+            {isEdit ? '保存修改' : '创建分类'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/* ---------- Artwork Card ---------- */
+
+interface ArtworkCardProps {
+  artwork: Artwork;
+  onEdit: (artwork: Artwork) => void;
+  onDelete: (artwork: Artwork) => void;
+  seriesMap: Map<string, Series>;
+  categoryMap: Map<string, Category>;
+}
+
+const ArtworkCard: React.FC<ArtworkCardProps> = ({
+  artwork,
+  onEdit,
+  onDelete,
+  seriesMap,
+  categoryMap,
+}) => {
+  const series = artwork.seriesId ? seriesMap.get(artwork.seriesId) : null;
+  const category = artwork.categoryId
+    ? categoryMap.get(artwork.categoryId)
+    : null;
+
+  return (
+    <div className="group relative bg-card border border-border rounded-md overflow-hidden transition-all duration-300 hover:border-primary/50 hover:-translate-y-0.5">
+      <div className="relative aspect-[4/3] overflow-hidden bg-muted/30">
+        {artwork.mediaType === 'video' ? (
+          <>
+            <video
+              src={artwork.imageUrl}
+              muted
+              preload="metadata"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+            <div className="absolute left-3 top-3 flex items-center gap-1 rounded-sm bg-black/50 px-2 py-0.5 backdrop-blur-sm">
+              <Film size={12} strokeWidth={1.5} className="text-white" />
+              <span className="text-[9px] font-medium tracking-widest text-white">
+                VIDEO
+              </span>
+            </div>
+          </>
+        ) : (
+          <Image
+            src={artwork.imageUrl}
+            alt={artwork.title}
+            fill
+            sizes="(max-width: 768px) 100vw, 33vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+          />
+        )}
+        {/* Actions overlay */}
+        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-9 w-9 bg-background/90 backdrop-blur-sm"
+            onClick={() => onEdit(artwork)}
+            aria-label={`编辑 ${artwork.title}`}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-9 w-9 bg-background/90 backdrop-blur-sm text-destructive hover:text-destructive"
+            onClick={() => onDelete(artwork)}
+            aria-label={`删除 ${artwork.title}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+      <div className="p-3 space-y-1">
+        <p className="text-sm font-medium truncate">{artwork.title}</p>
+        <p className="text-xs text-muted-foreground truncate">
+          {series?.titleZh || category?.nameZh || '未分类'}
+        </p>
+        <p className="text-[11px] text-muted-foreground/80 tnum">
+          {artwork.quality && (
+            <span className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              {artwork.quality}
+            </span>
+          )}
+          {artwork.width && artwork.height && (
+            <span className="ml-2">
+              {artwork.width}×{artwork.height}
+            </span>
+          )}
+          {artwork.durationSeconds != null && artwork.durationSeconds > 0 && (
+            <span className="ml-2">
+              {formatDuration(artwork.durationSeconds)}
+            </span>
+          )}
+          {artwork.fps != null && artwork.fps > 0 && (
+            <span className="ml-2">{artwork.fps}fps</span>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/* ---------- Main Page ---------- */
+
+const AdminPage: React.FC = () => {
+  const queryClient = useQueryClient();
+  const logoutMutation = useAdminLogout();
+  const [activeTab, setActiveTab] = useState<'image' | 'video' | 'settings' | 'hero-carousel' | 'homepage-copy' | 'profile' | 'cooperation'>('image');
+  const [subTab, setSubTab] = useState<'artworks' | 'series' | 'categories'>('artworks');
+
+  // Filters
+  const [filterSeriesId, setFilterSeriesId] = useState('');
+  const [filterCategoryId, setFilterCategoryId] = useState('');
+
+  // Reset filters when switching between image/video sections
+  useEffect(() => {
+    if (activeTab === 'image' || activeTab === 'video') {
+      setFilterSeriesId('');
+      setFilterCategoryId('');
+    }
+  }, [activeTab]);
+
+  // Artwork dialog state
+  const [artworkDialogOpen, setArtworkDialogOpen] = useState(false);
+  const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
+
+  // Series dialog state
+  const [seriesDialogOpen, setSeriesDialogOpen] = useState(false);
+  const [editingSeries, setEditingSeries] = useState<Series | null>(null);
+
+  // Category dialog state
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+
+  // Delete confirm
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { type: 'artwork'; item: Artwork }
+    | { type: 'series'; item: Series }
+    | { type: 'category'; item: Category }
+    | null
+  >(null);
+
+  /* --- Queries --- */
+
+  const currentMediaType: 'image' | 'video' | null =
+    activeTab === 'image' || activeTab === 'video' ? activeTab : null;
+
+  const { data: seriesData, isLoading: seriesLoading } = useQuery({
+    queryKey: ['series-list', currentMediaType],
+    queryFn: () => portfolio.getSeriesList(currentMediaType ?? undefined),
+    enabled: currentMediaType !== null,
+  });
+
+  const { data: categoryData, isLoading: categoryLoading } = useQuery({
+    queryKey: ['category-list', currentMediaType],
+    queryFn: () => portfolio.getCategoryList(currentMediaType ?? undefined),
+    enabled: currentMediaType !== null,
+  });
+
+  const { data: allCategoryData, isLoading: allCategoryLoading } = useQuery({
+    queryKey: ['category-list', 'all'],
+    queryFn: () => portfolio.getCategoryList(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const {
+    data: artworksData,
+    isLoading: artworksLoading,
+    refetch: refetchArtworks,
+  } = useQuery({
+    queryKey: ['artworks', currentMediaType, filterSeriesId, filterCategoryId],
+    queryFn: () =>
+      portfolio.getArtworks({
+        seriesId: filterSeriesId || undefined,
+        categoryId: filterCategoryId || undefined,
+        mediaType: currentMediaType ?? undefined,
+        limit: 100,
+      }),
+    enabled: currentMediaType !== null,
+  });
+
+  const seriesList = seriesData?.items || [];
+  const categoryList = categoryData?.items || [];
+  const artworks = artworksData?.items || [];
+
+  const seriesMap = new Map(seriesList.map((s: Series) => [s.id, s]));
+  const categoryMap = new Map(categoryList.map((c: Category) => [c.id, c]));
+
+  /* --- Mutations --- */
+
+  const createArtworkMutation = useMutation({
+    mutationFn: async (body: CreateArtworkRequest) =>
+      portfolio.createArtwork(body),
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      if (data.mediaType === 'video') {
+        queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      toast.success(`「${data.title}」已上线，首页可见`);
+    },
+  });
+
+  const updateArtworkMutation = useMutation({
+    mutationFn: async ({
+      id,
+      body,
+    }: {
+      id: string;
+      body: UpdateArtworkRequest;
+    }) => portfolio.updateArtwork(id, body),
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      toast.success(`「${data.title}」已更新`);
+    },
+  });
+
+  const deleteArtworkMutation = useMutation({
+    mutationFn: async (id: string) => portfolio.deleteArtwork(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      toast.success('作品已删除，首页已同步移除');
+    },
+  });
+
+  const createSeriesMutation = useMutation({
+    mutationFn: async (body: CreateSeriesRequest) =>
+      portfolio.createSeries(body),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['series-list'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      toast.success('系列已创建');
+    },
+  });
+
+  const updateSeriesMutation = useMutation({
+    mutationFn: async ({
+      id,
+      body,
+    }: {
+      id: string;
+      body: UpdateSeriesRequest;
+    }) => portfolio.updateSeries(id, body),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['series-list'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      toast.success('系列已更新');
+    },
+  });
+
+  const deleteSeriesMutation = useMutation({
+    mutationFn: async (id: string) => portfolio.deleteSeries(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['series-list'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
+      toast.success('系列已删除');
+    },
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (body: CreateCategoryRequest) =>
+      portfolio.createCategory(body),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      toast.success('分类已创建');
+    },
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({
+      id,
+      body,
+    }: {
+      id: string;
+      body: UpdateCategoryRequest;
+    }) => portfolio.updateCategory(id, body),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      toast.success('分类已更新');
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: string) => portfolio.deleteCategory(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      toast.success('分类已删除');
+    },
+  });
+
+  /* --- Handlers --- */
+
+  const { uploadFile } = useUploadFile();
+
+  const handleCreateArtwork = async (
+    body: CreateArtworkRequest,
+    file: File,
+    rawFile: File | null,
+  ) => {
+    const imageUrl = await uploadFile(file);
+    let rawFileUrl: string | undefined;
+    if (rawFile) {
+      rawFileUrl = await uploadFile(rawFile);
+    }
+    await createArtworkMutation.mutateAsync({
+      ...body,
+      imageUrl,
+      rawFileUrl,
+    });
+  };
+
+  const handleUpdateArtwork = async (id: string, body: UpdateArtworkRequest) => {
+    await updateArtworkMutation.mutateAsync({ id, body });
+  };
+
+  const handleCreateSeries = async (body: CreateSeriesRequest) => {
+    await createSeriesMutation.mutateAsync(body);
+  };
+
+  const handleUpdateSeries = async (body: UpdateSeriesRequest) => {
+    if (!editingSeries) return;
+    await updateSeriesMutation.mutateAsync({ id: editingSeries.id, body });
+  };
+
+  const handleCreateCategory = async (body: CreateCategoryRequest) => {
+    await createCategoryMutation.mutateAsync(body);
+  };
+
+  const handleUpdateCategory = async (body: UpdateCategoryRequest) => {
+    if (!editingCategory) return;
+    await updateCategoryMutation.mutateAsync({ id: editingCategory.id, body });
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    try {
+      if (deleteTarget.type === 'artwork') {
+        await deleteArtworkMutation.mutateAsync(deleteTarget.item.id);
+      } else if (deleteTarget.type === 'series') {
+        await deleteSeriesMutation.mutateAsync(deleteTarget.item.id);
+      } else {
+        await deleteCategoryMutation.mutateAsync(deleteTarget.item.id);
+      }
+    } catch (err) {
+      logger.error('删除失败', err);
+      toast.error(getErrMsg(err));
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
+  return (
+    <>
+      <div className="admin-page min-h-screen bg-background text-foreground">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+          {/* Header */}
+          <header className="mb-10 flex items-start justify-between gap-4">
+            <div>
+              <h1 className="font-display text-3xl text-foreground tracking-wide sm:text-4xl md:text-5xl">
+                作品管理
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                管理作品、系列、图片和个人动态文案
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => logoutMutation.mutate()}
+              disabled={logoutMutation.isPending}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              退出登录
+            </Button>
+          </header>
+
+          {/* Top-level Tabs */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as 'image' | 'video' | 'settings' | 'hero-carousel' | 'homepage-copy' | 'profile' | 'cooperation')}
+            className="w-full"
+          >
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-sm bg-muted/60 p-1">
+              <TabsTrigger
+                value="image"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <ImageIcon className="h-4 w-4 mr-2" />
+                图片作品
+              </TabsTrigger>
+              <TabsTrigger
+                value="video"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <Film className="h-4 w-4 mr-2" />
+                视频作品
+              </TabsTrigger>
+              <TabsTrigger
+                value="settings"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <Settings className="h-4 w-4 mr-2" />
+                站点设置
+              </TabsTrigger>
+              <TabsTrigger
+                value="hero-carousel"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <Images className="h-4 w-4 mr-2" />
+                Hero 轮播
+              </TabsTrigger>
+              <TabsTrigger
+                value="homepage-copy"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <Pencil className="h-4 w-4 mr-2" />
+                首页文案
+              </TabsTrigger>
+              <TabsTrigger
+                value="profile"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <UserIcon className="h-4 w-4 mr-2" />
+                个人档案
+              </TabsTrigger>
+              <TabsTrigger
+                value="cooperation"
+                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
+              >
+                <Handshake className="h-4 w-4 mr-2" />
+                商业合作
+              </TabsTrigger>
+            </TabsList>
+
+          </Tabs>
+
+          {/* Tab content area with AnimatePresence for cross-fade */}
+          <div className="mt-6 relative">
+            <AnimatePresence mode="wait">
+              {(activeTab === 'image' || activeTab === 'video') && (
+                <TabPanel active key={activeTab} value={activeTab}>
+                  {/* Sub tabs */}
+                  <Tabs
+                    value={subTab}
+                    onValueChange={(v) => setSubTab(v as 'artworks' | 'series' | 'categories')}
+                    className="w-full"
+                  >
+                    <TabsList className="bg-muted/40 h-auto p-1">
+                      <TabsTrigger
+                        value="artworks"
+                        className="px-4 py-1.5 text-sm data-[state=active]:bg-background"
+                      >
+                        作品管理
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="series"
+                        className="px-4 py-1.5 text-sm data-[state=active]:bg-background"
+                      >
+                        <Star className="h-3.5 w-3.5 mr-1.5" />
+                        系列管理
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="categories"
+                        className="px-4 py-1.5 text-sm data-[state=active]:bg-background"
+                      >
+                        <GripVertical className="h-3.5 w-3.5 mr-1.5" />
+                        分类管理
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+
+                  {/* Sub tab content */}
+                  <div className="mt-6 relative">
+                    <AnimatePresence mode="wait">
+                      <TabPanel active={subTab === 'artworks'} value="artworks">
+                        {/* Toolbar */}
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                          <Button
+                            onClick={() => {
+                              setEditingArtwork(null);
+                              setArtworkDialogOpen(true);
+                            }}
+                          >
+                            <Plus className="h-4 w-4" />
+                            上传作品
+                          </Button>
+
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-muted-foreground">系列：</span>
+                              <Select
+                                value={filterSeriesId}
+                                onValueChange={setFilterSeriesId}
+                              >
+                                <SelectTrigger className="w-36">
+                                  <SelectValue placeholder="全部" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="">全部</SelectItem>
+                                  {seriesList.map((s: Series) => (
+                                    <SelectItem key={s.id} value={s.id}>
+                                      {s.titleZh}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-muted-foreground">分类：</span>
+                              <Select
+                                value={filterCategoryId}
+                                onValueChange={setFilterCategoryId}
+                              >
+                                <SelectTrigger className="w-36">
+                                  <SelectValue placeholder="全部" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="">全部</SelectItem>
+                                  {categoryList.map((c: Category) => (
+                                    <SelectItem key={c.id} value={c.id}>
+                                      {c.nameZh}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Artwork grid */}
+                        {artworksLoading ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                            {Array.from({ length: 6 }).map((_, i) => (
+                              <div key={i} className="space-y-2">
+                                <Skeleton className="w-full aspect-[4/3] rounded-md" />
+                                <Skeleton className="h-4 w-3/4" />
+                                <Skeleton className="h-3 w-1/2" />
+                              </div>
+                            ))}
+                          </div>
+                        ) : artworks.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-20 text-center">
+                            <ImageIcon className="h-12 w-12 text-muted-foreground/40 mb-3" />
+                            <p className="text-muted-foreground">暂无作品</p>
+                            <p className="text-xs text-muted-foreground/70 mt-1">
+                              点击「上传作品」添加你的第一张作品
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                            {artworks.map((artwork: Artwork) => (
+                              <ArtworkCard
+                                key={artwork.id}
+                                artwork={artwork}
+                                seriesMap={seriesMap}
+                                categoryMap={categoryMap}
+                                onEdit={(a) => {
+                                  setEditingArtwork(a);
+                                  setArtworkDialogOpen(true);
+                                }}
+                                onDelete={(a) =>
+                                  setDeleteTarget({ type: 'artwork', item: a })
+                                }
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </TabPanel>
+
+                      <TabPanel active={subTab === 'series'} value="series">
+                        <div className="flex justify-between items-center mb-6">
+                          <h2 className="font-display text-2xl">系列列表</h2>
+                          <Button
+                            onClick={() => {
+                              setEditingSeries(null);
+                              setSeriesDialogOpen(true);
+                            }}
+                          >
+                            <Plus className="h-4 w-4" />
+                            新建系列
+                          </Button>
+                        </div>
+
+                        {seriesLoading ? (
+                          <div className="space-y-3">
+                            {Array.from({ length: 4 }).map((_, i) => (
+                              <div
+                                key={i}
+                                className="flex items-center gap-4 p-3 border border-border rounded-md"
+                              >
+                                <Skeleton className="w-16 h-20 rounded-sm shrink-0" />
+                                <div className="flex-1 space-y-2">
+                                  <Skeleton className="h-5 w-1/3" />
+                                  <Skeleton className="h-3 w-1/4" />
+                                </div>
+                                <Skeleton className="w-20 h-8 rounded-md" />
+                              </div>
+                            ))}
+                          </div>
+                        ) : seriesList.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-md">
+                            <Star className="h-12 w-12 text-muted-foreground/40 mb-3" />
+                            <p className="text-muted-foreground">暂无系列</p>
+                            <p className="text-xs text-muted-foreground/70 mt-1">
+                              创建系列来组织你的长期摄影项目
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {seriesList.map((series: Series) => (
+                              <div
+                                key={series.id}
+                                className="flex items-center gap-4 p-3 border border-border rounded-md hover:border-primary/50 hover:-translate-y-px transition-all duration-300 bg-card"
+                              >
+                                <div className="w-16 h-20 shrink-0 overflow-hidden rounded-sm bg-muted/30 relative">
+                                  {series.coverUrl ? (
+                                    <Image
+                                      src={series.coverUrl}
+                                      alt={series.titleZh}
+                                      fill
+                                      sizes="64px"
+                                      className="object-cover"
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center">
+                                      <ImageIcon className="h-6 w-6 text-muted-foreground/40" />
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-medium truncate">
+                                      {series.titleZh}
+                                    </span>
+                                    {series.isFeatured && (
+                                      <span className="inline-flex items-center text-[10px] text-gold-foreground bg-gold/20 px-1.5 py-0.5 rounded-sm">
+                                        精选
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                                    {series.titleEn}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground mt-1">
+                                    {series.yearStart || '—'}
+                                    {series.yearEnd ? ` – ${series.yearEnd}` : ''}
+                                    <span className="mx-2">·</span>
+                                    {series.artworkCount || 0} 幅作品
+                                  </p>
+                                </div>
+                                <div className="flex gap-1 shrink-0">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setEditingSeries(series);
+                                      setSeriesDialogOpen(true);
+                                    }}
+                                    aria-label={`编辑系列 ${series.titleZh}`}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() =>
+                                      setDeleteTarget({ type: 'series', item: series })
+                                    }
+                                    aria-label={`删除系列 ${series.titleZh}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </TabPanel>
+
+                      <TabPanel active={subTab === 'categories'} value="categories">
+                        <div className="flex justify-between items-center mb-6">
+                          <h2 className="font-display text-2xl">分类列表</h2>
+                          <Button
+                            onClick={() => {
+                              setEditingCategory(null);
+                              setCategoryDialogOpen(true);
+                            }}
+                          >
+                            <Plus className="h-4 w-4" />
+                            新建分类
+                          </Button>
+                        </div>
+
+                        {allCategoryLoading ? (
+                          <div className="space-y-3">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                              <div
+                                key={i}
+                                className="flex items-center gap-4 p-3 border border-border rounded-md"
+                              >
+                                <Skeleton className="w-24 h-14 rounded-sm shrink-0" />
+                                <div className="flex-1 space-y-2">
+                                  <Skeleton className="h-5 w-1/3" />
+                                  <Skeleton className="h-3 w-1/4" />
+                                </div>
+                                <Skeleton className="w-20 h-8 rounded-md" />
+                              </div>
+                            ))}
+                          </div>
+                        ) : !allCategoryData || allCategoryData.items.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-md">
+                            <GripVertical className="h-12 w-12 text-muted-foreground/40 mb-3" />
+                            <p className="text-muted-foreground">暂无分类</p>
+                            <p className="text-xs text-muted-foreground/70 mt-1">
+                              创建分类来组织不同主题的作品
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-8">
+                            {(['image', 'video'] as const).map((mt) => {
+                              const items = allCategoryData.items.filter((c: Category) => c.mediaType === mt);
+                              if (items.length === 0) return null;
+                              return (
+                                <div key={mt} className="space-y-3">
+                                  <div className="flex items-center gap-2">
+                                    <h3 className="font-display text-lg text-foreground">
+                                      {mt === 'image' ? '图片分类' : '视频分类'}
+                                    </h3>
+                                    <span className="text-xs text-muted-foreground">
+                                      {items.length} 个
+                                    </span>
+                                  </div>
+                                  <div className="space-y-2">
+                                    {items.map((category: Category) => (
+                                      <div
+                                        key={category.id}
+                                        className="flex items-center gap-4 p-3 border border-border rounded-md hover:border-primary/50 hover:-translate-y-px transition-all duration-300 bg-card"
+                                      >
+                                        <div className="w-24 h-14 shrink-0 overflow-hidden rounded-sm bg-muted/30 relative">
+                                          {category.coverUrl ? (
+                                            <Image
+                                              src={category.coverUrl}
+                                              alt={category.nameZh}
+                                              fill
+                                              sizes="96px"
+                                              className="object-cover"
+                                            />
+                                          ) : (
+                                            <div className="w-full h-full flex items-center justify-center">
+                                              <ImageIcon className="h-6 w-6 text-muted-foreground/40" />
+                                            </div>
+                                          )}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                          <p className="font-medium truncate">{category.nameZh}</p>
+                                          <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                                            {category.nameEn}
+                                          </p>
+                                          <p className="text-xs text-muted-foreground mt-1">
+                                            {category.artworkCount || 0} 幅作品
+                                          </p>
+                                        </div>
+                                        <div className="flex gap-1 shrink-0">
+                                          <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            onClick={() => {
+                                              setEditingCategory(category);
+                                              setCategoryDialogOpen(true);
+                                            }}
+                                            aria-label={`编辑分类 ${category.nameZh}`}
+                                          >
+                                            <Pencil className="h-4 w-4" />
+                                          </Button>
+                                          <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="text-destructive hover:text-destructive"
+                                            onClick={() =>
+                                              setDeleteTarget({
+                                                type: 'category',
+                                                item: category,
+                                              })
+                                            }
+                                            aria-label={`删除分类 ${category.nameZh}`}
+                                          >
+                                            <Trash2 className="h-4 w-4" />
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </TabPanel>
+                    </AnimatePresence>
+                  </div>
+                </TabPanel>
+              )}
+
+              <TabPanel active={activeTab === 'settings'} value="settings">
+                <div className="space-y-16">
+                  <SiteSettingsPanel />
+                  <StorageSettingsPanel />
+                  <PasswordSettingsPanel />
+                </div>
+              </TabPanel>
+
+              <TabPanel active={activeTab === 'hero-carousel'} value="hero-carousel">
+                <HeroCarouselPanel />
+              </TabPanel>
+
+              <TabPanel active={activeTab === 'homepage-copy'} value="homepage-copy">
+                <HomepageCopyPanel />
+              </TabPanel>
+
+              <TabPanel active={activeTab === 'profile'} value="profile">
+                <ProfileCopyPanel />
+              </TabPanel>
+
+              <TabPanel active={activeTab === 'cooperation'} value="cooperation">
+                <CooperationPanel />
+              </TabPanel>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Artwork dialog */}
+        <ArtworkDialog
+          open={artworkDialogOpen}
+          onOpenChange={setArtworkDialogOpen}
+          editItem={editingArtwork}
+          seriesList={seriesList}
+          categoryList={categoryList}
+          onCreate={handleCreateArtwork}
+          onUpdate={handleUpdateArtwork}
+        />
+
+        {/* Series dialog */}
+        <SeriesDialog
+          open={seriesDialogOpen}
+          onOpenChange={setSeriesDialogOpen}
+          editItem={editingSeries}
+          defaultMediaType={activeTab === 'image' || activeTab === 'video' ? activeTab : 'image'}
+          onSubmit={editingSeries ? handleUpdateSeries : handleCreateSeries}
+        />
+
+        {/* Category dialog */}
+        <CategoryDialog
+          open={categoryDialogOpen}
+          onOpenChange={setCategoryDialogOpen}
+          editItem={editingCategory}
+          defaultMediaType={activeTab === 'image' || activeTab === 'video' ? activeTab : 'image'}
+          onSubmit={
+            editingCategory ? handleUpdateCategory : handleCreateCategory
+          }
+        />
+
+        {/* Delete confirm dialog */}
+        <AlertDialog
+          open={!!deleteTarget}
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-display text-xl">
+                确认删除
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {deleteTarget?.type === 'artwork' && (
+                  <>
+                    确定要删除作品「{deleteTarget.item.title}」吗？
+                    <br />
+                    此操作不可撤销。
+                  </>
+                )}
+                {deleteTarget?.type === 'series' && (
+                  <>
+                    确定要删除系列「
+                    {(deleteTarget.item as Series).titleZh}」吗？
+                    <br />
+                    系列下的作品不会被删除，但会失去系列关联。
+                  </>
+                )}
+                {deleteTarget?.type === 'category' && (
+                  <>
+                    确定要删除分类「
+                    {(deleteTarget.item as Category).nameZh}」吗？
+                    <br />
+                    分类下的作品不会被删除，但会失去分类关联。
+                  </>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>取消</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground border-destructive-border"
+                onClick={handleDeleteConfirm}
+              >
+                确认删除
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+      <style>{`
+        .admin-page [data-slot="button"] {
+          transition: color 0.2s ease, border-color 0.2s ease;
+        }
+        .admin-page [data-slot="button"].border:not([class*="bg-"]).hover-elevate:hover::after {
+          background-color: hsl(42 75% 58% / 0.1);
+        }
+        .admin-page [data-slot="button"].border:not([class*="bg-"]):not(.border-transparent):hover {
+          border-color: hsl(42 75% 58%);
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="button"].border:not([class*="bg-"]):not(.border-transparent):hover svg {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="button"].border-transparent:hover {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="button"].border-transparent:hover svg {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="tabs-trigger"] {
+          transition: color 0.2s ease;
+        }
+        .admin-page [data-slot="tabs-trigger"]:hover {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="tabs-trigger"]:hover svg {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="tabs-trigger"][data-state="active"] {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="tabs-trigger"][data-state="active"] svg {
+          color: hsl(42 75% 58%);
+        }
+        .admin-page [data-slot="tabs-trigger"][data-state="active"] {
+          box-shadow: inset 0 -2px 0 hsl(42 75% 58%);
+          background-color: hsl(42 75% 58% / 0.06);
+        }
+      `}</style>
+    </>
+  );
+};
+
+export default AdminPage;

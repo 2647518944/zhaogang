@@ -1,0 +1,7 @@
+MEDIA_BASE_URL=https://media.example.com
+PUBLIC_SITE_URL=https://mkrro.com
+ADMIN_BOOTSTRAP_USERNAME=admin
+ADMIN_BOOTSTRAP_PASSWORD=replace-with-at-least-12-characters
+VIEW_HASH_SECRET=replace-with-a-long-random-secret
+CF_ACCESS_AUD=replace-with-cloudflare-access-application-audience
+CF_ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
