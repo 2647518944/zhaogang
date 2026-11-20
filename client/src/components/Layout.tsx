@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X, Instagram, Mail, ChevronDown } from 'lucide-react';
+import { Menu, X, Instagram, Mail, ChevronDown, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
 import CameraCursor from '@client/src/components/CameraCursor';
@@ -11,10 +11,15 @@ import signatureImg from '@client/src/assets/signature.png';
 import * as portfolio from '@client/src/api/portfolio';
 import { UniversalLink } from '@client/src/components/UniversalLink';
 import { Image } from '@client/src/components/ui/image';
+import { useShutterSoundPreference } from '@client/src/hooks/useShutterSound';
 
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const {
+    enabled: soundEnabled,
+    toggle: toggleSound,
+  } = useShutterSoundPreference();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const logoBtnRef = useRef<HTMLButtonElement>(null);
@@ -132,6 +137,22 @@ const Nav = () => {
                 管理
               </NavLink>
             </li>
+            <li>
+              <button
+                type="button"
+                onClick={toggleSound}
+                className="text-foreground/60 transition-colors hover:text-primary"
+                aria-label={soundEnabled ? '关闭快门音效' : '开启快门音效'}
+                aria-pressed={soundEnabled}
+                title={soundEnabled ? '关闭快门音效' : '开启快门音效'}
+              >
+                {soundEnabled ? (
+                  <Volume2 size={17} strokeWidth={1.5} />
+                ) : (
+                  <VolumeX size={17} strokeWidth={1.5} />
+                )}
+              </button>
+            </li>
           </ul>
         )}
 
@@ -187,6 +208,24 @@ const Nav = () => {
                 >
                   管理
                 </NavLink>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className="flex w-full items-center justify-between py-4 text-left text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
+                  aria-label={
+                    soundEnabled ? '关闭快门音效' : '开启快门音效'
+                  }
+                  aria-pressed={soundEnabled}
+                >
+                  快门音效
+                  {soundEnabled ? (
+                    <Volume2 size={18} strokeWidth={1.5} />
+                  ) : (
+                    <VolumeX size={18} strokeWidth={1.5} />
+                  )}
+                </button>
               </li>
             </ul>
           </motion.div>

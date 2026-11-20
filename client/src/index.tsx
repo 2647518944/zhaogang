@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import RoutesComponent from './app.tsx';
+import { useShutterSound } from '@client/src/hooks/useShutterSound';
 import '@fontsource-variable/cormorant-garamond';
 import '@fontsource-variable/cormorant-garamond/wght-italic.css';
 import '@fontsource-variable/inter';
@@ -52,6 +53,8 @@ function ErrorFallback({
 }
 
 const MainApp = () => {
+  useShutterSound();
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={import.meta.env.BASE_URL}>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useSpring, useTransform, useInView } from 'framer-motion';
+import { AnimatePresence, motion, useSpring, useTransform, useInView, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Instagram, Mail, Maximize2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,7 +18,7 @@ import { getFeaturedSeries, getCategoryList, getFeaturedVideos, getFeaturedImage
 import { useSiteStats } from '@client/src/hooks/useSiteStats';
 import type { Artwork, Series, Category, HomepageCopy, HeroSlide } from '@shared/api.interface';
 
-const HERO_IMAGE_URL = '/images/hero-default.svg';
+const HERO_IMAGE_URL = '/images/hero-cinematic.svg';
 const ARTIST_IMAGE_URL = '/images/artist-default.svg';
 
 const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
@@ -311,6 +311,18 @@ const HeroSection: React.FC = () => {
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
+      <div className="hero-ambient" aria-hidden="true">
+        <span className="hero-orb hero-orb-left" />
+        <span className="hero-orb hero-orb-right" />
+        <span className="hero-beam" />
+      </div>
+      <div className="hero-corners" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+
       {/* Background media layer */}
       {hasSlides ? (
         <div className="absolute inset-0">
@@ -342,7 +354,7 @@ const HeroSection: React.FC = () => {
                     alt={slide.title || 'Hero slide'}
                     fill
                     priority={index === 0}
-                    className="object-cover opacity-70"
+                    className="object-cover opacity-85"
                   />
                 ) : (
                   <video
@@ -352,7 +364,7 @@ const HeroSection: React.FC = () => {
                     muted
                     loop
                     playsInline
-                    className="h-full w-full object-cover opacity-70"
+                    className="h-full w-full object-cover opacity-85"
                   />
                 )}
               </motion.div>
@@ -371,14 +383,14 @@ const HeroSection: React.FC = () => {
             alt="Hero background"
             fill
             priority
-            className="object-cover opacity-70"
+            className="object-cover opacity-85"
           />
         </div>
       )}
 
       {/* Warm overlay for text readability */}
-      <div className="absolute inset-0 bg-background/50" />
-      <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/80" />
+      <div className="absolute inset-0 bg-background/28" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/10 via-transparent to-background/75" />
 
       {/* Brand / foreground content (centered, always visible) */}
       <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-6 text-center 2xl:max-w-6xl">
@@ -389,9 +401,14 @@ const HeroSection: React.FC = () => {
           className="mb-7 flex items-center gap-4 text-muted-foreground"
         >
           <span className="h-px w-10 bg-gradient-to-r from-transparent to-primary/55 md:w-16" />
-          <span className="text-[11px] font-medium uppercase tracking-[0.44em] md:text-xs 2xl:text-sm">
-            摄影作品集
-          </span>
+          <div className="text-center">
+            <p className="text-[11px] font-medium uppercase tracking-[0.44em] md:text-xs 2xl:text-sm">
+              摄影作品集
+            </p>
+            <p className="mt-2 font-mono text-[8px] tracking-[0.34em] text-primary/65 md:text-[9px]">
+              {copy.heroSubtitle}
+            </p>
+          </div>
           <span className="h-px w-10 bg-gradient-to-l from-transparent to-primary/55 md:w-16" />
         </motion.div>
 
@@ -420,11 +437,19 @@ const HeroSection: React.FC = () => {
         </motion.p>
 
         {/* Honor tags */}
-        <motion.div
+        <div className="mt-10 w-full">
+          <div className="mx-auto mb-5 flex w-full max-w-sm items-center gap-4 text-primary/55">
+            <span className="h-px flex-1 bg-gradient-to-r from-transparent to-primary/45" />
+            <span className="font-mono text-[8px] uppercase tracking-[0.32em]">
+              Selected Honors · 荣誉
+            </span>
+            <span className="h-px flex-1 bg-gradient-to-l from-transparent to-primary/45" />
+          </div>
+          <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1.1, ease: 'easeOut' }}
-          className="mt-10 flex max-w-4xl flex-wrap items-center justify-center gap-x-7 gap-y-3"
+          className="flex max-w-4xl flex-wrap items-center justify-center gap-x-7 gap-y-3"
         >
           {honors.map((honor: string) => (
             <span
@@ -435,7 +460,40 @@ const HeroSection: React.FC = () => {
               {honor}
             </span>
           ))}
+          </motion.div>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 1.3, ease: 'easeOut' }}
+          className="mt-9 grid w-full max-w-md grid-cols-2 gap-3 sm:flex sm:w-auto"
+        >
+          <UniversalLink
+            to="/works/photos"
+            className="group inline-flex min-h-11 items-center justify-center gap-3 border border-primary bg-primary px-6 text-[10px] font-medium tracking-[0.24em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
+          >
+            进入作品
+            <span className="transition-transform duration-300 group-hover:translate-x-1">
+              →
+            </span>
+          </UniversalLink>
+          <UniversalLink
+            to="/about"
+            className="inline-flex min-h-11 items-center justify-center border border-foreground/20 bg-background/20 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/80 backdrop-blur-sm transition-all duration-300 hover:border-primary/60 hover:text-primary"
+          >
+            了解摄影师
+          </UniversalLink>
         </motion.div>
+      </div>
+
+      <div className="hero-side-note hero-side-note-left hidden md:flex">
+        <span />
+        <p>{copy.heroSubtitle}</p>
+      </div>
+      <div className="hero-side-note hero-side-note-right hidden md:flex">
+        <p>ATELIER · 摄影作品</p>
+        <span />
       </div>
 
       {/* Slide caption (bottom-left, per-slide) */}
@@ -669,6 +727,10 @@ const FullscreenImageSection: React.FC = () => {
               </div>
             )}
 
+            <span className="absolute right-4 top-4 z-10 font-mono text-[9px] tracking-[0.24em] text-white/55">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+
             {/* Hover dark overlay */}
             <div className="absolute inset-0 bg-black/0 transition-all duration-500 group-hover:bg-black/25" />
 
@@ -677,6 +739,7 @@ const FullscreenImageSection: React.FC = () => {
 
             {/* Title overlay (always visible, enhanced on hover) */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 text-left md:p-6">
+              <span className="mb-3 block h-px w-7 bg-primary/85" />
               <h3 className="font-display text-lg font-light text-white drop-shadow-md transition-all duration-500 md:text-2xl">
                 {artwork.title}
               </h3>
@@ -1484,7 +1547,7 @@ const MapSection: React.FC = () => {
   const copy = useHomepageCopy();
 
   return (
-    <section className="py-24 md:py-32">
+    <section className="cta-stage py-24 md:py-32">
       <div className="mx-auto max-w-6xl px-6 md:px-12">
         <motion.div
           initial="hidden"
@@ -1601,6 +1664,7 @@ const CTASection: React.FC = () => {
 
 const HomePage: React.FC = () => {
   const [initialLoading, setInitialLoading] = useState(true);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const img = document.createElement('img');
@@ -1626,7 +1690,7 @@ const HomePage: React.FC = () => {
     const t = window.setTimeout(() => {
       timedOut = true;
       finish();
-    }, 600);
+    }, 1200);
 
     return () => {
       img.onload = null;
@@ -1641,35 +1705,130 @@ const HomePage: React.FC = () => {
         {initialLoading && (
           <motion.div
             key="initial-loader"
-            initial={{ opacity: 1 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-background/40 backdrop-blur-xl"
-            aria-label="加载中"
+            initial={
+              reducedMotion
+                ? { opacity: 1 }
+                : { clipPath: 'circle(100% at 50% 50%)' }
+            }
+            animate={
+              reducedMotion
+                ? { opacity: 1 }
+                : { clipPath: 'circle(100% at 50% 50%)' }
+            }
+            exit={
+              reducedMotion
+                ? { opacity: 0 }
+                : {
+                    clipPath: 'circle(0% at 50% 50%)',
+                    scale: 1.025,
+                    filter: 'blur(5px)',
+                    opacity: 0,
+                  }
+            }
+            transition={{
+              duration: reducedMotion ? 0.2 : 0.9,
+              ease: [0.4, 0, 0.2, 1],
+            }}
+            className="gallery-intro fixed inset-0 z-[200] flex items-center justify-center overflow-hidden"
+            aria-label="正在进入画廊"
             role="status"
           >
-            <div className="flex flex-col items-center gap-6">
-              <ShutterSpinner size={64} className="animate-spin text-primary-tint" />
-              <p className="font-display text-lg italic text-primary-tint/80 tracking-widest">
-                LOADING
+            <img
+              src={HERO_IMAGE_URL}
+              alt=""
+              aria-hidden="true"
+              className="gallery-intro-bg"
+            />
+            <div className="gallery-intro-shade" aria-hidden="true" />
+            <div className="gallery-intro-frame" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 1,
+                delay: 0.16,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              className="relative z-10 flex w-full max-w-lg flex-col items-center px-8 text-center"
+            >
+              <div className="gallery-intro-mark">
+                <span />
+                <i />
+                <span />
+              </div>
+              <p className="mt-5 font-mono text-[8px] uppercase tracking-[0.46em] text-primary/70">
+                Fine Art Photography
               </p>
+              <img
+                src={signatureImg}
+                alt="鹿野"
+                className="mt-8 h-auto w-full max-w-[300px] object-contain"
+                style={{ filter: 'brightness(0) invert(1)' }}
+              />
+              <p className="mt-8 font-display text-sm italic tracking-[0.18em] text-foreground/55">
+                让光，在此缓缓停留
+              </p>
+            </motion.div>
+            <div className="gallery-intro-index gallery-intro-index-left">
+              <span />
+              <p>Private Gallery</p>
+            </div>
+            <div className="gallery-intro-index gallery-intro-index-right">
+              <p>Photography · MMXXVI</p>
+              <span />
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-      <HeroSection />
+      <motion.div
+        initial={
+          reducedMotion
+            ? { opacity: 1 }
+            : {
+                opacity: 0.42,
+                scale: 1.018,
+                filter: 'blur(9px) brightness(0.58)',
+              }
+        }
+        animate={
+          initialLoading
+            ? reducedMotion
+              ? { opacity: 1 }
+              : {
+                opacity: 0.42,
+                scale: 1.018,
+                filter: 'blur(9px) brightness(0.58)',
+              }
+            : {
+                opacity: 1,
+                scale: 1,
+                filter: 'blur(0px) brightness(1)',
+              }
+        }
+        transition={{
+          duration: reducedMotion ? 0.2 : 1.1,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        className="origin-center will-change-[transform,opacity,filter]"
+      >
+        <HeroSection />
 
-      <FullscreenImageSection />
-      <SelectedSeriesSection />
-      <MoreImageSeriesSection />
+        <FullscreenImageSection />
+        <SelectedSeriesSection />
+        <MoreImageSeriesSection />
 
-      <VideoSection />
-      <VideoSeriesSection />
-      <MoreVideoSeriesSection />
-      <StatsSection />
-      <MapSection />
-      <CTASection />
+        <VideoSection />
+        <VideoSeriesSection />
+        <MoreVideoSeriesSection />
+        <StatsSection />
+        <MapSection />
+        <CTASection />
+      </motion.div>
     </div>
   );
 };
