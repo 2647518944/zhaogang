@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { Image } from '@client/src/components/ui/image';
 
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const logoBtnRef = useRef<HTMLButtonElement>(null);
@@ -25,6 +26,13 @@ const Nav = () => {
   });
 
   const signatureSrc = homepageCopy?.signatureUrl || signatureImg;
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
 
   const scrollToSection = (hash: string) => {
     const el = document.getElementById(hash);
@@ -67,10 +75,11 @@ const Nav = () => {
   return (
     <header
       className={cn(
-        'fixed top-0 left-0 right-0 z-50 nav-scrolled transition-colors duration-300 ease-out',
+        'site-header fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-out',
+        scrolled ? 'nav-scrolled' : 'nav-top',
       )}
     >
-      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 md:px-12">
+      <nav className="site-nav mx-auto flex max-w-7xl items-center justify-between px-6 py-5 md:px-12">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <button
@@ -263,7 +272,7 @@ const NavDropdown: React.FC<{
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className="absolute left-1/2 top-full z-50 mt-3 w-44 -translate-x-1/2 overflow-hidden rounded-sm border border-border bg-background/95 shadow-lg backdrop-blur-md"
+            className="classical-menu absolute left-1/2 top-full z-50 mt-3 w-44 -translate-x-1/2 overflow-hidden rounded-sm border border-border bg-background/95 backdrop-blur-md"
             role="menu"
           >
             {items.map((item) => (

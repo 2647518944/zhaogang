@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useSpring, useTransform, useInView } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Instagram, Mail, Maximize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Instagram, Mail, Maximize2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatDuration } from '@client/src/utils/media-metadata';
@@ -134,14 +134,17 @@ const SectionTitle: React.FC<{
   >
     <div
       className={cn(
-        'flex items-center gap-4',
+        'flex items-center gap-3',
         align === 'center' && 'justify-center',
       )}
     >
-      <span className="text-xs font-medium tracking-[0.25em] text-muted-foreground md:text-sm">
+      <span className="h-px w-8 bg-gradient-to-r from-transparent to-primary/50 md:w-12" />
+      <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
+      <span className="text-[11px] font-medium tracking-[0.34em] text-muted-foreground md:text-xs">
         {eyebrow}
       </span>
-      <span className="h-px w-10 bg-border md:w-16" />
+      <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
+      <span className="h-px w-8 bg-gradient-to-l from-transparent to-primary/50 md:w-12" />
     </div>
     {title && (
       <h2 className="mt-4 text-balance font-display text-3xl font-light text-foreground sm:text-4xl md:text-6xl">
@@ -304,7 +307,7 @@ const HeroSection: React.FC = () => {
 
   return (
     <section
-      className="relative flex min-h-screen items-center justify-center overflow-hidden"
+      className="hero-stage relative flex min-h-screen items-center justify-center overflow-hidden"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -379,20 +382,24 @@ const HeroSection: React.FC = () => {
 
       {/* Brand / foreground content (centered, always visible) */}
       <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-6 text-center 2xl:max-w-6xl">
-        <motion.p
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
-          className="mb-6 text-sm font-medium tracking-[0.3em] text-muted-foreground md:text-base 2xl:text-lg"
+          className="mb-7 flex items-center gap-4 text-muted-foreground"
         >
-          摄影作品集
-        </motion.p>
+          <span className="h-px w-10 bg-gradient-to-r from-transparent to-primary/55 md:w-16" />
+          <span className="text-[11px] font-medium uppercase tracking-[0.44em] md:text-xs 2xl:text-sm">
+            摄影作品集
+          </span>
+          <span className="h-px w-10 bg-gradient-to-l from-transparent to-primary/55 md:w-16" />
+        </motion.div>
 
         <motion.h1
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.4, ease: 'easeOut' }}
-          className="mx-auto w-full max-w-[680px] px-2 sm:max-w-[720px] lg:max-w-[860px] 2xl:max-w-[980px]"
+          className="hero-signature relative mx-auto w-full max-w-[680px] px-2 sm:max-w-[720px] lg:max-w-[860px] 2xl:max-w-[980px]"
         >
           <Image
             src={copy.signatureUrl || signatureImg}
@@ -417,13 +424,14 @@ const HeroSection: React.FC = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1.1, ease: 'easeOut' }}
-          className="mt-10 flex flex-wrap items-center justify-center gap-3"
+          className="mt-10 flex max-w-4xl flex-wrap items-center justify-center gap-x-7 gap-y-3"
         >
           {honors.map((honor: string) => (
             <span
               key={honor}
-              className="rounded-full border border-foreground/20 px-4 py-1.5 text-[10px] font-medium tracking-widest text-foreground/70 backdrop-blur-sm md:text-xs 2xl:px-5 2xl:py-2 2xl:text-sm"
+              className="flex items-center gap-3 text-[9px] font-medium uppercase tracking-[0.2em] text-foreground/55 md:text-[10px] 2xl:text-xs"
             >
+              <span className="h-1 w-1 rotate-45 bg-primary/75" />
               {honor}
             </span>
           ))}
@@ -498,15 +506,16 @@ const HeroSection: React.FC = () => {
       <motion.button
         onClick={handleScrollDown}
         aria-label="向下滚动"
-        className="absolute bottom-8 left-1/2 z-10 -translate-x-1/2 text-foreground/60 transition-colors hover:text-primary md:bottom-12"
-        animate={{ y: [0, 8, 0] }}
+        className="group absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-3 text-[9px] font-medium uppercase tracking-[0.36em] text-foreground/45 transition-colors hover:text-primary md:bottom-10"
+        animate={{ y: [0, 5, 0] }}
         transition={{
           duration: 2,
           repeat: Infinity,
           ease: 'easeInOut',
         }}
       >
-        <ChevronDown size={28} strokeWidth={1.5} />
+        <span>Scroll</span>
+        <span className="h-9 w-px bg-gradient-to-b from-primary/70 to-transparent transition-colors group-hover:from-primary" />
       </motion.button>
 
       <ImageLightbox
@@ -640,7 +649,7 @@ const FullscreenImageSection: React.FC = () => {
               delay: index * 0.08,
             }}
             onClick={() => handleImageClick(index)}
-            className="group relative block aspect-[4/3] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="gallery-tile group relative block aspect-[4/3] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label={`查看大图：${artwork.title}`}
           >
             <Image
@@ -755,7 +764,7 @@ const SelectedSeriesSection: React.FC = () => {
             >
               <Link
                 to={`/series/${series.slug || series.id}`}
-                className="group relative block aspect-[3/4] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="gallery-tile group relative block aspect-[3/4] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={`查看系列 ${series.titleZh}`}
               >
                 {series.coverUrl && (
@@ -1181,7 +1190,7 @@ const VideoSeriesSection: React.FC = () => {
             >
               <Link
                 to={`/series/${series.slug || series.id}`}
-                className="group relative block aspect-[3/4] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="gallery-tile group relative block aspect-[3/4] w-full overflow-hidden bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={`查看视频系列 ${series.titleZh}`}
               >
                 {series.coverUrl && (
@@ -1279,7 +1288,7 @@ const MoreVideoSeriesSection: React.FC = () => {
             >
               <Link
                 to={`/series/${series.slug || series.id}`}
-                className="group relative block aspect-[4/3] overflow-hidden"
+                className="gallery-tile group relative block aspect-[4/3] overflow-hidden"
                 aria-label={`查看视频系列 ${series.titleZh}`}
               >
                 {series.coverUrl && (
@@ -1371,7 +1380,7 @@ const MoreImageSeriesSection: React.FC = () => {
             >
               <Link
                 to={`/series/${series.slug || series.id}`}
-                className="group relative block aspect-[4/3] overflow-hidden"
+                className="gallery-tile group relative block aspect-[4/3] overflow-hidden"
                 aria-label={`查看图片系列 ${series.titleZh}`}
               >
                 {series.coverUrl && (
@@ -1524,6 +1533,11 @@ const CTASection: React.FC = () => {
           variants={fadeInUp}
           transition={{ duration: 0.8, ease: 'easeOut' }}
         >
+          <div className="ornament-divider mx-auto mb-8">
+            <span />
+            <i />
+            <span />
+          </div>
           <h2 className="text-balance font-display text-3xl font-light leading-tight text-foreground md:text-5xl">
             {copy.ctaTitle}
           </h2>
