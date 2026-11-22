@@ -70,7 +70,7 @@ function createD1Adapter(databasePath: string) {
   };
 }
 
-function createR2Adapter() {
+function createOssFetchAdapter() {
   const objects = new Map<
     string,
     {
@@ -81,37 +81,44 @@ function createR2Adapter() {
 
   return {
     objects,
-    async put(
-      key: string,
-      value: ReadableStream | ArrayBuffer | ArrayBufferView | string | null,
-      options?: {
-        httpMetadata?: { contentType?: string };
-      },
-    ) {
-      const response = new Response(value as BodyInit | null);
-      const body = new Uint8Array(await response.arrayBuffer());
-      objects.set(key, {
-        body,
-        contentType:
-          options?.httpMetadata?.contentType ??
-          'application/octet-stream',
-      });
-      return {};
-    },
-    async get(key: string) {
-      const object = objects.get(key);
-      if (!object) return null;
-      return {
-        body: new Blob([object.body]).stream(),
-        httpEtag: '"smoke-test"',
-        size: object.body.byteLength,
-        httpMetadata: {
-          contentType: object.contentType,
-        },
-      };
-    },
-    async delete(key: string) {
-      objects.delete(key);
+    async fetch(input: RequestInfo | URL, init: RequestInit = {}) {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      const key = decodeURIComponent(url.pathname.slice(1));
+      const method = request.method.toUpperCase();
+
+      if (method === 'PUT') {
+        const body = new Uint8Array(await request.arrayBuffer());
+        objects.set(key, {
+          body,
+          contentType:
+            request.headers.get('content-type') ??
+            'application/octet-stream',
+        });
+        return new Response(null, {
+          status: 200,
+          headers: { etag: '"smoke-test"' },
+        });
+      }
+
+      if (method === 'GET') {
+        const object = objects.get(key);
+        if (!object) return new Response(null, { status: 404 });
+        return new Response(object.body.subarray(0, 1), {
+          status: 206,
+          headers: {
+            'content-range': `bytes 0-0/${object.body.byteLength}`,
+            'content-type': object.contentType,
+          },
+        });
+      }
+
+      if (method === 'DELETE') {
+        objects.delete(key);
+        return new Response(null, { status: 204 });
+      }
+
+      return new Response(null, { status: 405 });
     },
   };
 }
@@ -133,7 +140,9 @@ async function main() {
   );
   db.exec(migration);
 
-  const media = createR2Adapter();
+  const oss = createOssFetchAdapter();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = oss.fetch;
   const assets = {
     async fetch() {
       return new Response('asset', { status: 200 });
@@ -142,9 +151,14 @@ async function main() {
 
   const env = {
     DB: db,
-    MEDIA: media,
     ASSETS: assets,
     MEDIA_BASE_URL: '',
+    ALIYUN_OSS_REGION: 'oss-cn-shanghai',
+    ALIYUN_OSS_BUCKET: 'photoblock-media',
+    ALIYUN_OSS_ENDPOINT: 'https://oss-cn-shanghai.aliyuncs.com',
+    ALIYUN_OSS_ACCESS_KEY_ID: 'smoke-test-access-key',
+    ALIYUN_OSS_ACCESS_KEY_SECRET: 'smoke-test-secret',
+    ALIYUN_OSS_PREFIX: 'uploads',
     PUBLIC_SITE_URL: 'https://mkrro.com',
     ADMIN_BOOTSTRAP_USERNAME: 'admin',
     ADMIN_BOOTSTRAP_PASSWORD: 'smoke-test-password',
@@ -203,17 +217,41 @@ async function main() {
   const status = await jsonResponse(statusResponse);
   assert.equal(status.data.isLoggedIn, true);
 
-  const mediaForm = new FormData();
-  mediaForm.append(
-    'file',
-    new File([new Uint8Array([137, 80, 78, 71])], 'cover.png', {
-      type: 'image/png',
-    }),
-  );
-  const uploadResponse = await request('/api/admin/media', {
+  const imageBytes = new Uint8Array([137, 80, 78, 71]);
+  const signResponse = await request('/api/admin/media/sign', {
     method: 'POST',
-    headers: adminHeaders,
-    body: mediaForm,
+    headers: {
+      ...adminHeaders,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      filename: 'cover.png',
+      contentType: 'image/png',
+      size: imageBytes.byteLength,
+    }),
+  });
+  const signed = await jsonResponse(signResponse);
+  assert.equal(signResponse.status, 200);
+  assert.match(signed.data.uploadUrl, /^https:\/\/photoblock-media\./);
+
+  const putResponse = await fetch(signed.data.uploadUrl, {
+    method: 'PUT',
+    headers: signed.data.headers,
+    body: imageBytes,
+  });
+  assert.equal(putResponse.status, 200);
+
+  const uploadResponse = await request('/api/admin/media/confirm', {
+    method: 'POST',
+    headers: {
+      ...adminHeaders,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      key: signed.data.key,
+      contentType: signed.data.contentType,
+      size: signed.data.size,
+    }),
   });
   const upload = await jsonResponse(uploadResponse);
   assert.equal(uploadResponse.status, 201);
@@ -327,6 +365,16 @@ async function main() {
   );
   assert.equal(changePasswordResponse.status, 200);
 
+  const deleteMediaResponse = await request(
+    `/api/admin/media/${encodeURIComponent(upload.data.key)}`,
+    {
+      method: 'DELETE',
+      headers: adminHeaders,
+    },
+  );
+  assert.equal(deleteMediaResponse.status, 200);
+  assert.equal(oss.objects.has(upload.data.key), false);
+
   const logoutResponse = await request('/api/admin/logout', {
     method: 'POST',
     headers: adminHeaders,
@@ -345,6 +393,7 @@ async function main() {
     }),
   });
   assert.equal(reloginResponse.status, 200);
+  globalThis.fetch = originalFetch;
 
   console.log('Worker smoke test passed');
 }
