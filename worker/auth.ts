@@ -4,7 +4,7 @@ import type { Env } from './types';
 
 const COOKIE_NAME = 'pb_admin_session';
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const PBKDF2_ITERATIONS = 210_000;
+const PBKDF2_ITERATIONS = 50_000;
 
 interface AdminUserRow {
   id: string;
@@ -54,6 +54,7 @@ async function sha256(value: string): Promise<string> {
 async function derivePassword(
   password: string,
   salt: Uint8Array,
+  iterations = PBKDF2_ITERATIONS,
 ): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey(
     'raw',
@@ -70,7 +71,7 @@ async function derivePassword(
         salt.byteOffset,
         salt.byteOffset + salt.byteLength,
       ) as ArrayBuffer,
-      iterations: PBKDF2_ITERATIONS,
+      iterations,
     },
     key,
     256,
@@ -104,9 +105,12 @@ async function verifyPassword(
 ): Promise<boolean> {
   const [algorithm, iterationsRaw, saltRaw, hashRaw] =
     storedHash.split('$');
+  const iterations = Number(iterationsRaw);
   if (
     algorithm !== 'pbkdf2_sha256' ||
-    Number(iterationsRaw) !== PBKDF2_ITERATIONS ||
+    !Number.isInteger(iterations) ||
+    iterations < PBKDF2_ITERATIONS ||
+    iterations > 600_000 ||
     !saltRaw ||
     !hashRaw
   ) {
@@ -114,7 +118,7 @@ async function verifyPassword(
   }
   const salt = base64UrlToBytes(saltRaw);
   const expected = base64UrlToBytes(hashRaw);
-  const actual = await derivePassword(password, salt);
+  const actual = await derivePassword(password, salt, iterations);
   return constantTimeEqual(actual, expected);
 }
 

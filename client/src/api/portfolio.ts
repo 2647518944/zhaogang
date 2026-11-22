@@ -197,7 +197,7 @@ export const testOssConnection = (): Promise<OssTestResult> =>
     .post(`${API_PREFIX}/oss/test-connection`)
     .then((r) => r.data.data);
 
-/* ---------- Cloudflare R2 Media ---------- */
+/* ---------- Aliyun OSS Media ---------- */
 
 export interface MediaUploadResult {
   key: string;
@@ -206,12 +206,48 @@ export interface MediaUploadResult {
   size: number;
 }
 
-export const uploadMedia = (file: File): Promise<MediaUploadResult> => {
-  const body = new FormData();
-  body.append('file', file);
-  return axiosForBackend
-    .post(`${API_PREFIX}/admin/media`, body)
-    .then((r) => r.data.data);
+interface MediaUploadTicket {
+  key: string;
+  uploadUrl: string;
+  url: string;
+  headers: Record<string, string>;
+  contentType: string;
+  size: number;
+  expiresAt: string;
+}
+
+export const uploadMedia = async (
+  file: File,
+): Promise<MediaUploadResult> => {
+  const signed = await axiosForBackend.post<MediaUploadTicket>(
+    `${API_PREFIX}/admin/media/sign`,
+    {
+      filename: file.name,
+      contentType: file.type,
+      size: file.size,
+    },
+  );
+  const ticket = signed.data.data;
+  const upload = await fetch(ticket.uploadUrl, {
+    method: 'PUT',
+    headers: ticket.headers,
+    body: file,
+  });
+  if (!upload.ok) {
+    throw new Error(
+      `上传到阿里云 OSS 失败（HTTP ${upload.status}）`,
+    );
+  }
+
+  const confirmed = await axiosForBackend.post<MediaUploadResult>(
+    `${API_PREFIX}/admin/media/confirm`,
+    {
+      key: ticket.key,
+      contentType: ticket.contentType,
+      size: ticket.size,
+    },
+  );
+  return confirmed.data.data;
 };
 
 /* ---------- Hero Slides ---------- */

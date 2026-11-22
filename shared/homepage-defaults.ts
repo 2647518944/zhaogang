@@ -61,9 +61,9 @@ export const DEFAULT_HOMEPAGE_COPY: Record<string, string> = {
   cooperationEyebrow: '商业合作',
   cooperationTitle: '以光为媒，共赴创作',
   cooperationScope: '商业拍摄\n品牌合作\n旅拍约拍\n影像策展',
-  cooperationEmail: 'hello@atops-studio.com',
+  cooperationEmail: '2647518944@qq.com',
   cooperationWechat: 'Atops-Studio',
-  cooperationPhone: '+86 138-0000-0000',
+  cooperationPhone: '15566600320',
   cooperationProcess:
     '1. 需求沟通 - 了解您的项目背景与拍摄需求\n2. 方案报价 - 出具拍摄方案与报价\n3. 确认档期 - 签订合同、确定拍摄时间\n4. 现场拍摄 - 专业团队执行拍摄\n5. 后期交付 - 精修成片按时交付',
   footerCopyright: '© 2024 Atops鹿野工作室',

@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Play } from 'lucide-react';
+import { ArrowLeft, Play, Share2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { portfolio } from '@client/src/api';
 import Image from '@client/src/components/ui/image';
 import Lightbox from '@client/src/components/Lightbox';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import type { Artwork } from '@shared/api.interface';
+import { useSharePage } from '@client/src/hooks/use-share-page';
 
 const SeriesDetailPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+  const sharePage = useSharePage();
 
   const {
     data: series,
@@ -87,13 +89,23 @@ const SeriesDetailPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-6xl px-6 py-16 md:py-24">
       {/* Back link */}
-      <Link
-        to="/"
-        className="mb-12 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground md:mb-16"
-      >
-        <ArrowLeft size={16} strokeWidth={1.5} />
-        <span>返回作品</span>
-      </Link>
+      <div className="mb-12 flex items-center justify-between gap-4 md:mb-16">
+        <Link
+          to={series.mediaType === 'video' ? '/works/videos' : '/works/photos'}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft size={16} strokeWidth={1.5} />
+          <span>返回作品</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => void sharePage(series.titleZh)}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-primary"
+        >
+          <Share2 size={16} strokeWidth={1.5} />
+          分享系列
+        </button>
+      </div>
 
       {/* Header */}
       <header className="mb-16 md:mb-24">
@@ -118,8 +130,17 @@ const SeriesDetailPage: React.FC = () => {
 
       {/* Gallery - Masonry */}
       {allArtworks.length === 0 ? (
-        <div className="py-24 text-center text-muted-foreground">
-          暂无作品
+        <div className="border border-border/80 bg-card/20 px-6 py-20 text-center">
+          <p className="font-display text-2xl text-foreground">暂无作品</p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            这个系列还没有发布作品。
+          </p>
+          <Link
+            to={series.mediaType === 'video' ? '/works/videos' : '/works/photos'}
+            className="mt-6 inline-flex text-sm text-primary hover:underline"
+          >
+            浏览其他作品
+          </Link>
         </div>
       ) : (
         <>
@@ -166,11 +187,12 @@ const SeriesDetailPage: React.FC = () => {
                     />
                   )}
                 </div>
-                {artwork.title && (
-                  <figcaption className="mt-3 text-xs text-muted-foreground md:text-sm">
-                    {artwork.title}
-                  </figcaption>
-                )}
+                <figcaption className="mt-3 flex items-center justify-between gap-4 text-xs text-muted-foreground md:text-sm">
+                  <span className="truncate">{artwork.title || '未命名作品'}</span>
+                  <span className="tnum shrink-0 text-[10px] tracking-[0.2em] text-muted-foreground/60">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                </figcaption>
               </figure>
             ))}
           </div>

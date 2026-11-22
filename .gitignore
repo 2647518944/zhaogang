@@ -15,7 +15,8 @@ build/
 .env.local
 .dev.vars
 .secrets/
-ui-preview*.png
+ui-*.png
+/素材包.zip
 
 # Cloudflare local state
 .wrangler/

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { Menu, X, Instagram, Mail, ChevronDown, Volume2, VolumeX } from 'lucide-react';
@@ -12,6 +12,7 @@ import * as portfolio from '@client/src/api/portfolio';
 import { UniversalLink } from '@client/src/components/UniversalLink';
 import { Image } from '@client/src/components/ui/image';
 import { useShutterSoundPreference } from '@client/src/hooks/useShutterSound';
+import type { Category } from '@shared/api.interface';
 
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -29,8 +30,39 @@ const Nav = () => {
     queryFn: portfolio.getHomepageCopy,
     staleTime: 60_000,
   });
+  const { data: imageCategoriesData } = useQuery({
+    queryKey: ['categories', 'image'],
+    queryFn: () => portfolio.getCategoryList('image'),
+    staleTime: 60_000,
+  });
+  const { data: videoCategoriesData } = useQuery({
+    queryKey: ['categories', 'video'],
+    queryFn: () => portfolio.getCategoryList('video'),
+    staleTime: 60_000,
+  });
 
   const signatureSrc = homepageCopy?.signatureUrl || signatureImg;
+  const categoryHref = (
+    mediaType: 'photos' | 'videos',
+    category: Category,
+  ) =>
+    `/works/${mediaType}?category=${encodeURIComponent(
+      category.slug || category.nameZh,
+    )}`;
+  const workNavItems: DropdownItem[] = [
+    { kind: 'groupLabel', label: '图片' },
+    { label: '全部图片', to: '/works/photos' },
+    ...(imageCategoriesData?.items ?? []).map((category) => ({
+      label: category.nameZh,
+      to: categoryHref('photos', category),
+    })),
+    { kind: 'groupLabel', label: '视频' },
+    { label: '全部视频', to: '/works/videos' },
+    ...(videoCategoriesData?.items ?? []).map((category) => ({
+      label: category.nameZh,
+      to: categoryHref('videos', category),
+    })),
+  ];
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 24);
@@ -111,14 +143,7 @@ const Nav = () => {
           <ul className="flex items-center gap-10">
             <NavDropdown
               label="作品"
-              items={[
-                { kind: 'groupLabel', label: '图片' },
-                { label: '自然风光', to: '/works/photos?category=自然风光' },
-                { label: '城市建筑', to: '/works/photos?category=城市建筑' },
-                { kind: 'groupLabel', label: '视频' },
-                { label: '自然风光', to: '/works/videos?category=自然风光' },
-                { label: '城市风光', to: '/works/videos?category=城市风光' },
-              ]}
+              items={workNavItems}
               onSelect={handleNavClick}
             />
             <NavDropdown
@@ -130,21 +155,13 @@ const Nav = () => {
               onSelect={handleNavClick}
             />
             <li>
-              <NavLink
-                to="/admin"
-                className="text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
-              >
-                管理
-              </NavLink>
-            </li>
-            <li>
               <button
                 type="button"
                 onClick={toggleSound}
                 className="text-foreground/60 transition-colors hover:text-primary"
-                aria-label={soundEnabled ? '关闭快门音效' : '开启快门音效'}
+                aria-label={soundEnabled ? '关闭界面音效' : '开启界面音效'}
                 aria-pressed={soundEnabled}
-                title={soundEnabled ? '关闭快门音效' : '开启快门音效'}
+                title={soundEnabled ? '关闭界面音效' : '开启界面音效'}
               >
                 {soundEnabled ? (
                   <Volume2 size={17} strokeWidth={1.5} />
@@ -182,14 +199,7 @@ const Nav = () => {
             <ul className="flex flex-col px-6 py-4">
               <MobileDropdownGroup
                 label="作品"
-                items={[
-                  { kind: 'groupLabel', label: '图片' },
-                  { label: '自然风光', to: '/works/photos?category=自然风光' },
-                  { label: '城市建筑', to: '/works/photos?category=城市建筑' },
-                  { kind: 'groupLabel', label: '视频' },
-                  { label: '自然风光', to: '/works/videos?category=自然风光' },
-                  { label: '城市风光', to: '/works/videos?category=城市风光' },
-                ]}
+                items={workNavItems}
                 onClick={handleNavClick}
               />
               <MobileDropdownGroup
@@ -201,25 +211,16 @@ const Nav = () => {
                 onClick={handleNavClick}
               />
               <li>
-                <NavLink
-                  to="/admin"
-                  onClick={() => setMobileOpen(false)}
-                  className="block w-full py-4 text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
-                >
-                  管理
-                </NavLink>
-              </li>
-              <li>
                 <button
                   type="button"
                   onClick={toggleSound}
                   className="flex w-full items-center justify-between py-4 text-left text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
                   aria-label={
-                    soundEnabled ? '关闭快门音效' : '开启快门音效'
+                    soundEnabled ? '关闭界面音效' : '开启界面音效'
                   }
                   aria-pressed={soundEnabled}
                 >
-                  快门音效
+                  界面音效
                   {soundEnabled ? (
                     <Volume2 size={18} strokeWidth={1.5} />
                   ) : (

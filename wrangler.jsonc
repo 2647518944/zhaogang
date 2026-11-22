@@ -6,10 +6,20 @@
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/media/*",
+      "/sitemap.xml",
+      "/robots.txt"
+    ]
   },
   "vars": {
     "MEDIA_BASE_URL": "",
+    "ALIYUN_OSS_REGION": "oss-cn-shanghai",
+    "ALIYUN_OSS_BUCKET": "photoblock-media",
+    "ALIYUN_OSS_ENDPOINT": "https://oss-cn-shanghai.aliyuncs.com",
+    "ALIYUN_OSS_PREFIX": "uploads",
     "PUBLIC_SITE_URL": "https://mkrro.com",
     "ADMIN_BOOTSTRAP_USERNAME": "admin"
   },
@@ -17,13 +27,7 @@
     {
       "binding": "DB",
       "database_name": "photoblock",
-      "database_id": "ec0729fc-43a4-4fab-9c9b-141ea0808131"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "photoblock-media"
+      "database_id": "0e390896-62c4-45e0-a82a-57d92caffc31"
     }
   ],
   "observability": {

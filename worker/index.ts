@@ -18,6 +18,7 @@ import {
 } from './data';
 import { handleAdminApi } from './admin';
 import { HttpError, fail, ok, positiveInt } from './http';
+import { createOssSignedUrl } from './oss';
 import type { Env, ExecutionContext } from './types';
 
 function notFound(message: string): never {
@@ -241,29 +242,19 @@ async function serveMedia(
     return new Response('Not found', { status: 404 });
   }
 
-  const object = await env.MEDIA.get(key);
-  if (!object) {
-    return new Response('Not found', { status: 404 });
-  }
-
-  const headers = new Headers({
-    etag: object.httpEtag,
-    'cache-control': 'public, max-age=31536000, immutable',
-    'content-length': String(object.size),
-    'content-type':
-      object.httpMetadata?.contentType ?? 'application/octet-stream',
-  });
-  if (request.headers.get('if-none-match') === object.httpEtag) {
-    return new Response(null, { status: 304, headers });
-  }
-
-  return new Response(
-    request.method === 'HEAD' ? null : object.body,
-    {
-      status: 200,
-      headers,
-    },
+  const signed = await createOssSignedUrl(
+    env,
+    key,
+    request.method === 'HEAD' ? 'HEAD' : 'GET',
+    { expiresSeconds: 10 * 60 },
   );
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: signed.url,
+      'cache-control': 'private, no-store',
+    },
+  });
 }
 
 function escapeXml(value: string): string {

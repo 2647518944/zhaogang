@@ -13,7 +13,12 @@ const PhotosPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
 
-  const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
+  const {
+    data: categoriesData,
+    isLoading: categoriesLoading,
+    error: categoriesError,
+    refetch: refetchCategories,
+  } = useQuery({
     queryKey: ['categories', 'image'],
     queryFn: () => portfolio.getCategoryList('image'),
   });
@@ -23,7 +28,12 @@ const PhotosPage: React.FC = () => {
 
   const selectedCategoryId: string | null = useMemo(() => {
     if (!categoryNameFromUrl) return null;
-    const found = categories.find((c: Category) => c.nameZh === categoryNameFromUrl);
+    const found = categories.find(
+      (category: Category) =>
+        category.slug === categoryNameFromUrl ||
+        category.id === categoryNameFromUrl ||
+        category.nameZh === categoryNameFromUrl,
+    );
     return found ? found.id : null;
   }, [categories, categoryNameFromUrl]);
 
@@ -35,6 +45,8 @@ const PhotosPage: React.FC = () => {
   const {
     data,
     isLoading: artworksLoading,
+    error: artworksError,
+    refetch: refetchArtworks,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
@@ -63,7 +75,7 @@ const PhotosPage: React.FC = () => {
   const handleCategoryClick = (category: Category | null) => {
     logger.debug('[PhotosPage] select category:', category?.nameZh);
     if (category) {
-      setSearchParams({ category: category.nameZh });
+      setSearchParams({ category: category.slug || category.id });
     } else {
       setSearchParams({});
     }
@@ -88,6 +100,7 @@ const PhotosPage: React.FC = () => {
   };
 
   const loading = categoriesLoading || artworksLoading;
+  const error = categoriesError || artworksError;
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
@@ -141,6 +154,20 @@ const PhotosPage: React.FC = () => {
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4">
           <ShutterSpinner size={40} className="animate-spin text-primary" />
           <p className="text-muted-foreground">加载中…</p>
+        </div>
+      ) : error ? (
+        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 text-center">
+          <p className="text-muted-foreground">作品加载失败，请稍后重试</p>
+          <button
+            type="button"
+            onClick={() => {
+              void refetchCategories();
+              void refetchArtworks();
+            }}
+            className="border border-foreground/20 px-6 py-2 text-sm transition-colors hover:border-primary hover:text-primary"
+          >
+            重新加载
+          </button>
         </div>
       ) : allArtworks.length === 0 ? (
         <div className="py-24 text-center text-muted-foreground">

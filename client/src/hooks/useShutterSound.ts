@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const STORAGE_KEY = 'photoblock:shutter-sound';
 const PREFERENCE_EVENT = 'photoblock:shutter-sound-change';
+const INTRO_SOURCE = '/audio/gallery-intro.mp3';
+const SHUTTER_SOURCE = '/audio/shutter.mp3';
 
 let enabled = true;
-let audioContext: AudioContext | null = null;
-let noiseBuffer: AudioBuffer | null = null;
+let introAudio: HTMLAudioElement | null = null;
+let transitionAudio: HTMLAudioElement | null = null;
+let shutterAudio: HTMLAudioElement | null = null;
+let transitionTimer: number | undefined;
+let introRestoreTimer: number | undefined;
+let transitionFadeFrame: number | undefined;
 
 function readPreference(): boolean {
   try {
@@ -17,12 +23,46 @@ function readPreference(): boolean {
 
 enabled = readPreference();
 
+function createAudio(source: string, volume: number): HTMLAudioElement {
+  const audio = new Audio(source);
+  audio.preload = 'auto';
+  audio.volume = volume;
+  return audio;
+}
+
+function getIntroAudio(): HTMLAudioElement {
+  introAudio ??= createAudio(INTRO_SOURCE, 0.26);
+  return introAudio;
+}
+
+function getTransitionAudio(): HTMLAudioElement {
+  transitionAudio ??= createAudio(INTRO_SOURCE, 0.14);
+  return transitionAudio;
+}
+
+function getShutterAudio(): HTMLAudioElement {
+  shutterAudio ??= createAudio(SHUTTER_SOURCE, 0.32);
+  return shutterAudio;
+}
+
+function stopAllSounds(): void {
+  for (const audio of [introAudio, transitionAudio, shutterAudio]) {
+    if (!audio) continue;
+    audio.pause();
+    audio.currentTime = 0;
+  }
+  if (transitionTimer) window.clearTimeout(transitionTimer);
+  if (introRestoreTimer) window.clearTimeout(introRestoreTimer);
+  if (transitionFadeFrame) window.cancelAnimationFrame(transitionFadeFrame);
+}
+
 export function getShutterSoundEnabled(): boolean {
   return enabled;
 }
 
 export function setShutterSoundEnabled(next: boolean): void {
   enabled = next;
+  if (!next) stopAllSounds();
   try {
     localStorage.setItem(STORAGE_KEY, String(next));
   } catch {
@@ -33,96 +73,62 @@ export function setShutterSoundEnabled(next: boolean): void {
   );
 }
 
-function getAudioContext(): AudioContext {
-  if (!audioContext) {
-    audioContext = new AudioContext({ latencyHint: 'interactive' });
-  }
-  return audioContext;
+export function playEntranceSound(): void {
+  if (!enabled) return;
+  const audio = getIntroAudio();
+  audio.currentTime = 0;
+  audio.volume = 0.26;
+  void audio.play().catch(() => {
+    // Autoplay can be blocked until the first user gesture.
+  });
 }
 
-function getNoiseBuffer(context: AudioContext): AudioBuffer {
-  if (noiseBuffer) return noiseBuffer;
-  const length = Math.floor(context.sampleRate * 0.14);
-  noiseBuffer = context.createBuffer(1, length, context.sampleRate);
-  const data = noiseBuffer.getChannelData(0);
-  for (let index = 0; index < length; index += 1) {
-    const envelope = 1 - index / length;
-    data[index] = (Math.random() * 2 - 1) * envelope;
-  }
-  return noiseBuffer;
-}
+export function playPageTransitionSound(): void {
+  if (!enabled) return;
+  const audio = getTransitionAudio();
+  audio.currentTime = 0.12;
+  audio.volume = 0.14;
+  void audio.play().catch(() => {
+    // The browser may still be waiting for the first user gesture.
+  });
 
-function noiseBurst(
-  context: AudioContext,
-  output: AudioNode,
-  when: number,
-  duration: number,
-  frequency: number,
-  volume: number,
-): void {
-  const source = context.createBufferSource();
-  const filter = context.createBiquadFilter();
-  const gain = context.createGain();
-  source.buffer = getNoiseBuffer(context);
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(frequency, when);
-  filter.Q.setValueAtTime(1.1, when);
-  gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(volume, when + 0.004);
-  gain.gain.exponentialRampToValueAtTime(
-    0.0001,
-    when + duration,
-  );
-  source.connect(filter);
-  filter.connect(gain);
-  gain.connect(output);
-  source.start(when);
-  source.stop(when + duration + 0.01);
-}
-
-function mechanicalTick(
-  context: AudioContext,
-  output: AudioNode,
-  when: number,
-  frequency: number,
-  volume: number,
-): void {
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-  oscillator.type = 'triangle';
-  oscillator.frequency.setValueAtTime(frequency, when);
-  oscillator.frequency.exponentialRampToValueAtTime(
-    frequency * 0.46,
-    when + 0.035,
-  );
-  gain.gain.setValueAtTime(volume, when);
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
-  oscillator.connect(gain);
-  gain.connect(output);
-  oscillator.start(when);
-  oscillator.stop(when + 0.05);
-}
-
-async function playShutter(): Promise<void> {
-  const context = getAudioContext();
-  if (context.state === 'suspended') {
-    await context.resume();
+  if (introAudio && !introAudio.paused) {
+    introAudio.volume = 0.1;
+    if (introRestoreTimer) window.clearTimeout(introRestoreTimer);
+    introRestoreTimer = window.setTimeout(() => {
+      if (introAudio && enabled) introAudio.volume = 0.26;
+    }, 850);
   }
 
-  const now = context.currentTime + 0.006;
-  const compressor = context.createDynamicsCompressor();
-  const master = context.createGain();
-  compressor.threshold.setValueAtTime(-20, now);
-  compressor.knee.setValueAtTime(12, now);
-  compressor.ratio.setValueAtTime(4, now);
-  master.gain.setValueAtTime(0.54, now);
-  compressor.connect(master);
-  master.connect(context.destination);
+  if (transitionTimer) window.clearTimeout(transitionTimer);
+  if (transitionFadeFrame) window.cancelAnimationFrame(transitionFadeFrame);
+  const fadeStartedAt = performance.now();
+  const fadeDuration = 760;
+  const fade = (now: number) => {
+    const progress = Math.min(
+      (now - fadeStartedAt) / fadeDuration,
+      1,
+    );
+    audio.volume = Math.max(0.02, 0.14 * (1 - progress));
+    if (progress < 1 && enabled) {
+      transitionFadeFrame = window.requestAnimationFrame(fade);
+    }
+  };
+  transitionFadeFrame = window.requestAnimationFrame(fade);
+  transitionTimer = window.setTimeout(() => {
+    audio.pause();
+    audio.currentTime = 0;
+  }, 820);
+}
 
-  noiseBurst(context, compressor, now, 0.032, 4300, 0.22);
-  mechanicalTick(context, compressor, now, 2850, 0.042);
-  noiseBurst(context, compressor, now + 0.046, 0.038, 3300, 0.13);
-  mechanicalTick(context, compressor, now + 0.043, 1450, 0.02);
+export function playShutterSound(): void {
+  if (!enabled) return;
+  const audio = getShutterAudio();
+  audio.currentTime = 0;
+  audio.volume = 0.32;
+  void audio.play().catch(() => {
+    // Ignore blocked playback.
+  });
 }
 
 export function useShutterSound(): void {
@@ -134,11 +140,10 @@ export function useShutterSound(): void {
     };
     const handleClick = (event: MouseEvent) => {
       if (!enabled || !event.isTrusted) return;
-      void playShutter().catch((error) => {
-        console.warn('Unable to play shutter sound', error);
-      });
+      playShutterSound();
     };
 
+    playEntranceSound();
     window.addEventListener(PREFERENCE_EVENT, handlePreference);
     document.addEventListener('click', handleClick, true);
     return () => {
@@ -149,6 +154,17 @@ export function useShutterSound(): void {
       document.removeEventListener('click', handleClick, true);
     };
   }, []);
+}
+
+export function usePageTransitionSound(pathname: string): void {
+  const previousPath = useRef(pathname);
+
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    const timer = window.setTimeout(playPageTransitionSound, 70);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
 }
 
 export function useShutterSoundPreference(): {

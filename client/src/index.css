@@ -29,12 +29,12 @@ body {
   background-image:
     radial-gradient(
       ellipse at 50% -12%,
-      color-mix(in srgb, var(--primary) 7%, transparent),
+      color-mix(in srgb, var(--primary) 3%, transparent),
       transparent 48%
     ),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--foreground) 2%, transparent),
+      color-mix(in srgb, var(--foreground) 1%, transparent),
       transparent 18%
     );
 }
@@ -45,12 +45,12 @@ body::before {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.18;
+  opacity: 0.12;
   background-image: repeating-linear-gradient(
     90deg,
     transparent 0,
     transparent 119px,
-    color-mix(in srgb, var(--foreground) 2.5%, transparent) 120px
+    color-mix(in srgb, var(--foreground) 1.6%, transparent) 120px
   );
 }
 
@@ -70,8 +70,8 @@ body::before {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.58;
-  filter: saturate(0.82) contrast(1.08) brightness(0.78);
+  opacity: 0.76;
+  filter: saturate(0.9) contrast(1.035) brightness(0.9);
   transform: scale(1.035);
   animation: introImageDrift 5.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -83,19 +83,19 @@ body::before {
   background:
     radial-gradient(
       ellipse at 50% 48%,
-      color-mix(in srgb, var(--primary) 7%, transparent),
+      color-mix(in srgb, var(--primary) 3.5%, transparent),
       transparent 45%
     ),
     radial-gradient(
       ellipse at 50% 50%,
       transparent 24%,
-      color-mix(in srgb, var(--background) 82%, transparent) 100%
+      color-mix(in srgb, var(--background) 77%, transparent) 100%
     ),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--background) 35%, transparent),
+      color-mix(in srgb, var(--background) 24%, transparent),
       transparent 35%,
-      color-mix(in srgb, var(--background) 60%, transparent)
+      color-mix(in srgb, var(--background) 48%, transparent)
     );
 }
 
@@ -109,7 +109,7 @@ body::before {
   translate: -50% -50%;
   z-index: 2;
   border: 1px solid
-    color-mix(in srgb, var(--primary) 8%, transparent);
+    color-mix(in srgb, var(--primary) 6%, transparent);
   border-radius: 9999px;
 }
 
@@ -148,7 +148,7 @@ body::before {
   position: absolute;
   width: 48px;
   height: 48px;
-  border-color: color-mix(in srgb, var(--primary) 52%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
   border-style: solid;
 }
 
@@ -203,6 +203,70 @@ body::before {
   rotate: 45deg;
   border: 1px solid
     color-mix(in srgb, var(--primary) 78%, transparent);
+}
+
+.gallery-intro-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(2rem, 5vw, 3.25rem);
+}
+
+.gallery-intro-name > span {
+  position: relative;
+  display: inline-block;
+  color: var(--foreground);
+  font-family: var(--font-display);
+  font-size: clamp(2.9rem, 7vw, 4.6rem);
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-wrap: nowrap;
+}
+
+.gallery-intro-name-shine,
+.hero-wordmark-name-shine {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  background-image: linear-gradient(
+    108deg,
+    transparent 30%,
+    color-mix(in srgb, var(--foreground) 92%, var(--primary)) 46%,
+    color-mix(in srgb, var(--primary) 82%, var(--foreground)) 51%,
+    transparent 67%
+  );
+  background-size: 240% 100%;
+  background-position: 165% 0;
+  background-clip: text;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: themeTitleShimmer 6s ease-in-out infinite;
+  -webkit-text-fill-color: transparent;
+}
+
+.gallery-intro-name em {
+  margin-top: 0.8rem;
+  color: color-mix(in srgb, var(--foreground) 66%, transparent);
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 3vw, 1.55rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+.gallery-intro-name i {
+  width: min(110px, 24vw);
+  height: 1px;
+  margin-top: 1rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 52%, transparent),
+    transparent
+  );
 }
 
 .gallery-intro-index {
@@ -326,10 +390,10 @@ body::before {
   border-radius: 9999px;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--primary) 16%, transparent),
+    color-mix(in srgb, var(--primary) 8%, transparent),
     transparent 68%
   );
-  filter: blur(44px);
+  filter: blur(54px);
   animation: heroOrbDrift 16s ease-in-out infinite alternate;
 }
 
@@ -355,7 +419,7 @@ body::before {
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--primary) 4%, transparent),
+    color-mix(in srgb, var(--primary) 2.2%, transparent),
     transparent
   );
   filter: blur(16px);
@@ -372,7 +436,7 @@ body::before {
   position: absolute;
   width: 46px;
   height: 46px;
-  border-color: color-mix(in srgb, var(--primary) 48%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 34%, transparent);
   border-style: solid;
 }
 
@@ -410,12 +474,12 @@ body::before {
 
 .hero-stage::before {
   inset: 18px;
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 
 .hero-stage::after {
   inset: 26px;
-  border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 .hero-signature {
@@ -430,7 +494,7 @@ body::before {
   pointer-events: none;
   background: radial-gradient(
     ellipse,
-    color-mix(in srgb, var(--primary) 12%, transparent),
+    color-mix(in srgb, var(--primary) 5%, transparent),
     transparent 70%
   );
   filter: blur(32px);
@@ -445,12 +509,140 @@ body::before {
   background: linear-gradient(
     112deg,
     transparent 42%,
-    color-mix(in srgb, var(--foreground) 9%, transparent) 50%,
+    color-mix(in srgb, var(--foreground) 4.5%, transparent) 50%,
     transparent 58%
   );
   translate: -90% 0;
   animation: signatureShimmer 7s ease-in-out infinite;
   mix-blend-mode: screen;
+}
+
+.hero-wordmark {
+  display: flex;
+  min-height: clamp(12.5rem, 24vw, 20rem);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(2.5rem, 5vw, 4.8rem) 1.5rem
+    clamp(2rem, 4vw, 3.6rem);
+  isolation: isolate;
+}
+
+.hero-wordmark::before {
+  content: '';
+  position: absolute;
+  inset: 16% 8%;
+  z-index: -2;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--primary) 4%, transparent),
+    transparent 68%
+  );
+}
+
+.hero-wordmark-emblem {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hero-emblem-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 7%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.hero-emblem-line-gold {
+  stroke: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.hero-emblem-diamond {
+  fill: color-mix(in srgb, var(--primary) 72%, transparent);
+}
+
+.hero-wordmark-name {
+  position: relative;
+  display: inline-block;
+  color: var(--foreground);
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 8vw, 7rem);
+  font-weight: 300;
+  line-height: 0.92;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  text-wrap: nowrap;
+}
+
+.hero-wordmark-script {
+  margin-top: clamp(0.5rem, 1.4vw, 0.9rem);
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.7vw, 2.25rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-wrap: nowrap;
+}
+
+@keyframes themeTitleShimmer {
+  0%,
+  34% {
+    background-position: 165% 0;
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.82;
+  }
+  60% {
+    background-position: -70% 0;
+    opacity: 0.12;
+  }
+  68%,
+  100% {
+    background-position: -70% 0;
+    opacity: 0;
+  }
+}
+
+.hero-wordmark-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: clamp(1rem, 2.3vw, 1.55rem);
+  color: color-mix(in srgb, var(--foreground) 36%, transparent);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.27em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hero-wordmark-meta i {
+  width: clamp(20px, 4vw, 42px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 46%, transparent)
+  );
+}
+
+.hero-wordmark-meta i:last-child {
+  transform: scaleX(-1);
+}
+
+.hero-wordmark-meta b {
+  color: color-mix(in srgb, var(--primary) 72%, transparent);
+  font-size: 6px;
+  font-weight: 400;
 }
 
 .hero-side-note {
@@ -476,7 +668,7 @@ body::before {
   width: 44px;
   height: 1px;
   background: linear-gradient(90deg, var(--primary), transparent);
-  opacity: 0.48;
+  opacity: 0.36;
 }
 
 .hero-side-note-left {
@@ -505,12 +697,12 @@ body::before {
   background:
     radial-gradient(
       ellipse at 50% 50%,
-      color-mix(in srgb, var(--primary) 8%, transparent),
+      color-mix(in srgb, var(--primary) 3.5%, transparent),
       transparent 62%
     ),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--foreground) 1.5%, transparent),
+      color-mix(in srgb, var(--foreground) 1%, transparent),
       transparent
     );
 }
@@ -521,7 +713,7 @@ body::before {
   inset: 18px;
   z-index: 1;
   pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--primary) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 9%, transparent);
 }
 
 .ornament-divider {
@@ -560,8 +752,8 @@ body::before {
   inset: 10px;
   z-index: 6;
   pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
-  opacity: 0.45;
+  border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+  opacity: 0.34;
   transition:
     inset 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
     border-color 0.5s ease,
@@ -580,18 +772,18 @@ body::before {
 
 .gallery-tile:hover::after {
   inset: 14px;
-  border-color: color-mix(in srgb, var(--primary) 52%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
   opacity: 1;
 }
 
 @keyframes heroOrbDrift {
   0% {
     transform: translate3d(-3%, -2%, 0) scale(0.96);
-    opacity: 0.55;
+    opacity: 0.34;
   }
   100% {
     transform: translate3d(4%, 3%, 0) scale(1.08);
-    opacity: 0.85;
+    opacity: 0.55;
   }
 }
 
@@ -662,6 +854,17 @@ body::before {
     inset: 10px;
   }
 
+  .hero-wordmark {
+    min-height: 12.5rem;
+    padding-inline: 0;
+  }
+
+  .hero-wordmark-meta {
+    gap: 7px;
+    font-size: 6px;
+    letter-spacing: 0.2em;
+  }
+
   .site-nav > ul a::after,
   .site-nav > ul button::after {
     bottom: -6px;
@@ -675,10 +878,76 @@ body::before {
   .gallery-tile::after,
   .hero-orb,
   .hero-signature::after,
+  .gallery-intro-name-shine,
+  .hero-wordmark-name-shine,
   .gallery-intro-bg {
     animation: none;
     transition: none;
   }
+}
+
+.hero-copy-shield {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-copy-shield::before {
+  content: '';
+  position: absolute;
+  inset: -16% -18%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--background) 42%, transparent) 0%,
+    color-mix(in srgb, var(--background) 23%, transparent) 48%,
+    transparent 78%
+  );
+}
+
+.hero-media-layer img,
+.hero-media-layer video {
+  backface-visibility: hidden;
+  image-rendering: auto;
+  object-position: center;
+}
+
+.stats-stage {
+  position: relative;
+  border-block: 1px solid
+    color-mix(in srgb, var(--foreground) 7%, transparent);
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--primary) 2.4%, transparent),
+      transparent
+    ),
+    color-mix(in srgb, var(--card) 48%, var(--background));
+}
+
+.stats-stage::before,
+.stats-stage::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  width: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 22%, transparent),
+    transparent
+  );
+}
+
+.stats-stage::before {
+  left: 6%;
+}
+
+.stats-stage::after {
+  right: 6%;
 }
 
 .lucide {

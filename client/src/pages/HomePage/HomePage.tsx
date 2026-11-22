@@ -2,12 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useSpring, useTransform, useInView, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Instagram, Mail, Maximize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Mail, Maximize2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatDuration } from '@client/src/utils/media-metadata';
 import { UniversalLink } from '@client/src/components/UniversalLink';
-import signatureImg from '@client/src/assets/signature.png';
 import Image from '@client/src/components/ui/image';
 import ImageLightbox from '@client/src/components/ImageLightbox';
 import TravelMap from '@client/src/components/TravelMap';
@@ -18,8 +17,10 @@ import { getFeaturedSeries, getCategoryList, getFeaturedVideos, getFeaturedImage
 import { useSiteStats } from '@client/src/hooks/useSiteStats';
 import type { Artwork, Series, Category, HomepageCopy, HeroSlide } from '@shared/api.interface';
 
-const HERO_IMAGE_URL = '/images/hero-cinematic.svg';
+const HERO_IMAGE_URL = '/images/hero-noir.svg';
 const ARTIST_IMAGE_URL = '/images/artist-default.svg';
+const HERO_THEME_TITLE = '光影诗篇';
+const HERO_THEME_SUBTITLE = 'The Poetry of Light';
 
 const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   heroMainTitle: '鹿野',
@@ -191,10 +192,10 @@ const AnimatedNumber: React.FC<{ value: number; suffix?: string }> = ({
   return (
     <div
       ref={ref}
-      className="font-number text-5xl font-bold text-background tracking-wide md:text-7xl"
+      className="font-number text-5xl font-bold tracking-wide text-foreground md:text-7xl"
     >
       <motion.span>{display}</motion.span>
-      <span className="font-number font-bold text-foreground/40">{suffix}</span>
+      <span className="font-number font-bold text-foreground/35">{suffix}</span>
     </div>
   );
 };
@@ -325,7 +326,7 @@ const HeroSection: React.FC = () => {
 
       {/* Background media layer */}
       {hasSlides ? (
-        <div className="absolute inset-0">
+        <div className="hero-media-layer absolute inset-0">
           {activeSlides.map((slide: HeroSlide, index: number) => {
             const isActive = index === currentIndex;
             return (
@@ -354,7 +355,7 @@ const HeroSection: React.FC = () => {
                     alt={slide.title || 'Hero slide'}
                     fill
                     priority={index === 0}
-                    className="object-cover opacity-85"
+                    className="object-cover opacity-[0.96]"
                   />
                 ) : (
                   <video
@@ -364,7 +365,7 @@ const HeroSection: React.FC = () => {
                     muted
                     loop
                     playsInline
-                    className="h-full w-full object-cover opacity-85"
+                    className="h-full w-full object-cover opacity-[0.96]"
                   />
                 )}
               </motion.div>
@@ -373,7 +374,7 @@ const HeroSection: React.FC = () => {
         </div>
       ) : (
         <div
-          className="absolute inset-0 cursor-zoom-in"
+          className="hero-media-layer absolute inset-0 cursor-zoom-in"
           onClick={() => setLightboxIndex(0)}
           role="button"
           aria-label="查看大图"
@@ -383,17 +384,17 @@ const HeroSection: React.FC = () => {
             alt="Hero background"
             fill
             priority
-            className="object-cover opacity-85"
+            className="object-cover opacity-[0.96]"
           />
         </div>
       )}
 
-      {/* Warm overlay for text readability */}
-      <div className="absolute inset-0 bg-background/28" />
-      <div className="absolute inset-0 bg-gradient-to-b from-background/10 via-transparent to-background/75" />
+      {/* 轻微暗场只压边缘，保留作品细节 */}
+      <div className="pointer-events-none absolute inset-0 bg-background/10" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/26 via-background/3 to-background/70" />
 
       {/* Brand / foreground content (centered, always visible) */}
-      <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-6 text-center 2xl:max-w-6xl">
+      <div className="hero-copy-shield relative z-10 mx-auto flex max-w-4xl flex-col items-center px-6 text-center 2xl:max-w-6xl">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -416,15 +417,60 @@ const HeroSection: React.FC = () => {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.4, ease: 'easeOut' }}
-          className="hero-signature relative mx-auto w-full max-w-[680px] px-2 sm:max-w-[720px] lg:max-w-[860px] 2xl:max-w-[980px]"
+          className="hero-wordmark relative mx-auto w-full max-w-[920px]"
         >
-          <Image
-            src={copy.signatureUrl || signatureImg}
-            alt={copy.heroMainTitle}
-            priority
-            className="h-auto w-full max-w-full bg-transparent object-contain"
-            style={{ filter: 'brightness(0) invert(1)' }}
-          />
+          <svg
+            className="hero-wordmark-emblem"
+            viewBox="0 0 920 340"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <ellipse
+              className="hero-emblem-line hero-emblem-line-gold"
+              cx="460"
+              cy="170"
+              rx="422"
+              ry="138"
+            />
+            <ellipse
+              className="hero-emblem-line"
+              cx="460"
+              cy="170"
+              rx="375"
+              ry="112"
+            />
+            <path
+              className="hero-emblem-line hero-emblem-line-gold"
+              d="M38 170h154M728 170h154"
+            />
+            <path
+              className="hero-emblem-line"
+              d="M460 20v30M460 290v30"
+            />
+            <path
+              className="hero-emblem-diamond"
+              d="m460 25 5 5-5 5-5-5zM460 285l5 5-5 5-5-5z"
+            />
+          </svg>
+          <span className="hero-wordmark-name">
+            {HERO_THEME_TITLE}
+            <span
+              className="hero-wordmark-name-shine"
+              aria-hidden="true"
+            >
+              {HERO_THEME_TITLE}
+            </span>
+          </span>
+          <span className="hero-wordmark-script">
+            {HERO_THEME_SUBTITLE}
+          </span>
+          <span className="hero-wordmark-meta">
+            <i />
+            <span>Fine Art Photography</span>
+            <b>◆</b>
+            <span>MMXXVI</span>
+            <i />
+          </span>
         </motion.h1>
 
         <motion.p
@@ -480,7 +526,7 @@ const HeroSection: React.FC = () => {
           </UniversalLink>
           <UniversalLink
             to="/about"
-            className="inline-flex min-h-11 items-center justify-center border border-foreground/20 bg-background/20 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/80 backdrop-blur-sm transition-all duration-300 hover:border-primary/60 hover:text-primary"
+            className="inline-flex min-h-11 items-center justify-center border border-foreground/20 bg-background/35 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/80 backdrop-blur-sm transition-all duration-300 hover:border-primary/60 hover:bg-background/55 hover:text-primary"
           >
             了解摄影师
           </UniversalLink>
@@ -1496,7 +1542,7 @@ const StatsSection: React.FC = () => {
   ];
 
   return (
-    <section className="bg-foreground py-24 md:py-32">
+    <section className="stats-stage py-24 md:py-32">
       <div className="mx-auto max-w-7xl px-6 md:px-12">
         <motion.div
           initial="hidden"
@@ -1506,7 +1552,7 @@ const StatsSection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-16 text-center md:mb-20"
         >
-          <span className="text-xs font-medium tracking-[0.25em] text-background/50 md:text-sm">
+          <span className="text-xs font-medium tracking-[0.25em] text-muted-foreground md:text-sm">
             {copy.statsEyebrow}
           </span>
         </motion.div>
@@ -1530,7 +1576,7 @@ const StatsSection: React.FC = () => {
                 value={stat.value}
                 suffix={stat.value >= 1000 ? '' : stat.suffix}
               />
-              <p className="mt-3 text-xs font-medium tracking-[0.2em] text-background/50 md:text-sm">
+              <p className="mt-3 text-xs font-medium tracking-[0.2em] text-muted-foreground md:text-sm">
                 {stat.label}
               </p>
             </motion.div>
@@ -1586,6 +1632,22 @@ const MapSection: React.FC = () => {
 
 const CTASection: React.FC = () => {
   const copy = useHomepageCopy();
+  const { data: settings } = useQuery({
+    queryKey: ['site-settings'],
+    queryFn: getSiteSettings,
+    staleTime: 60_000,
+  });
+  const socialLinks = [
+    { key: 'xiaohongshuUrl', label: '小红书' },
+    { key: 'douyinUrl', label: '抖音' },
+    { key: 'weiboUrl', label: '微博' },
+    { key: 'instagramUrl', label: 'Instagram' },
+    { key: 'ctripUrl', label: '携程' },
+  ] as const;
+  const normalizeUrl = (value: string): string =>
+    /^https?:\/\//i.test(value.trim())
+      ? value.trim()
+      : `https://${value.trim()}`;
   return (
     <section className="py-24 md:py-32">
       <div className="mx-auto max-w-3xl px-6 text-center md:px-12">
@@ -1616,43 +1678,32 @@ const CTASection: React.FC = () => {
             {copy.ctaButtonText}
           </UniversalLink>
 
-          {/* Social */}
-          <div className="mt-12 flex items-center justify-center gap-8">
-            <UniversalLink
-              to="https://instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-foreground/60 transition-colors hover:text-primary"
-              aria-label="Instagram"
-            >
-              <Instagram size={22} strokeWidth={1.5} />
-            </UniversalLink>
-
-            <UniversalLink
-              to="https://behance.net"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium tracking-widest text-foreground/60 transition-colors hover:text-primary"
-            >
-              Behance
-            </UniversalLink>
-
-            <UniversalLink
-              to="https://weibo.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-medium tracking-widest text-foreground/60 transition-colors hover:text-primary"
-            >
-              微博
-            </UniversalLink>
-
-            <UniversalLink
-              to="mailto:hello@liuming.photo"
-              className="text-foreground/60 transition-colors hover:text-primary"
-              aria-label="Email"
-            >
-              <Mail size={22} strokeWidth={1.5} />
-            </UniversalLink>
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+            {socialLinks.map(({ key, label }) => {
+              const value = settings?.[key]?.trim();
+              if (!value) return null;
+              return (
+                <UniversalLink
+                  key={key}
+                  to={normalizeUrl(value)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium tracking-[0.2em] text-foreground/60 transition-colors hover:text-primary"
+                >
+                  {label}
+                </UniversalLink>
+              );
+            })}
+            {settings?.email && (
+              <UniversalLink
+                to={`mailto:${settings.email}`}
+                className="flex items-center gap-2 text-xs font-medium tracking-[0.2em] text-foreground/60 transition-colors hover:text-primary"
+                aria-label="Email"
+              >
+                <Mail size={16} strokeWidth={1.5} />
+                Email
+              </UniversalLink>
+            )}
           </div>
         </motion.div>
       </div>
@@ -1764,12 +1815,19 @@ const HomePage: React.FC = () => {
               <p className="mt-5 font-mono text-[8px] uppercase tracking-[0.46em] text-primary/70">
                 Fine Art Photography
               </p>
-              <img
-                src={signatureImg}
-                alt="鹿野"
-                className="mt-8 h-auto w-full max-w-[300px] object-contain"
-                style={{ filter: 'brightness(0) invert(1)' }}
-              />
+              <div className="gallery-intro-name">
+                <span>
+                  {HERO_THEME_TITLE}
+                  <span
+                    className="gallery-intro-name-shine"
+                    aria-hidden="true"
+                  >
+                    {HERO_THEME_TITLE}
+                  </span>
+                </span>
+                <em>{HERO_THEME_SUBTITLE}</em>
+                <i />
+              </div>
               <p className="mt-8 font-display text-sm italic tracking-[0.18em] text-foreground/55">
                 让光，在此缓缓停留
               </p>

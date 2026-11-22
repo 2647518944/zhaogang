@@ -14,6 +14,11 @@ import {
   getSiteSettings,
 } from './data';
 import { HttpError, ok } from './http';
+import {
+  createOssSignedUrl,
+  deleteOssObject,
+  getOssObjectMetadata,
+} from './oss';
 import { DEFAULT_HOMEPAGE_COPY } from '../shared/homepage-defaults';
 import type { Env } from './types';
 
@@ -470,79 +475,149 @@ async function createHeroSlide(
   return row;
 }
 
-async function uploadMedia(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const form = await request.formData();
-  const file = form.get('file');
-  if (!(file instanceof File)) {
-    throw new HttpError(400, '请选择要上传的文件');
-  }
+const OSS_IMAGE_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+};
 
-  const isImage = file.type.startsWith('image/');
-  const isVideo = file.type.startsWith('video/');
-  if (!isImage && !isVideo) {
-    throw new HttpError(400, '仅支持图片或视频文件');
+const OSS_VIDEO_TYPES: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
+};
+
+function mediaUploadPolicy(contentType: string, size: number) {
+  const imageExtension = OSS_IMAGE_TYPES[contentType];
+  const videoExtension = OSS_VIDEO_TYPES[contentType];
+  if (!imageExtension && !videoExtension) {
+    throw new HttpError(400, '不支持该文件格式');
   }
+  const isImage = Boolean(imageExtension);
   const maxSize = isImage ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
-  if (file.size > maxSize) {
+  if (!Number.isFinite(size) || size <= 0) {
+    throw new HttpError(400, '文件大小无效');
+  }
+  if (size > maxSize) {
     throw new HttpError(
       413,
       isImage ? '图片不能超过 20MB' : '视频不能超过 100MB',
     );
   }
+  return {
+    extension: imageExtension || videoExtension,
+    maxSize,
+  };
+}
 
-  const allowedImages = new Set([
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'image/avif',
-    'image/gif',
-  ]);
-  const allowedVideos = new Set([
-    'video/mp4',
-    'video/quicktime',
-    'video/webm',
-  ]);
-  if (
-    (isImage && !allowedImages.has(file.type)) ||
-    (isVideo && !allowedVideos.has(file.type))
-  ) {
-    throw new HttpError(400, '不支持该文件格式');
-  }
+function mediaUploadPrefix(env: Env): string {
+  return (
+    env.ALIYUN_OSS_PREFIX?.trim().replace(/^\/+|\/+$/g, '') ||
+    'uploads'
+  );
+}
 
-  const extensionFromName = file.name
-    .split('.')
-    .pop()
-    ?.toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-  const fallbackExtension = isImage ? 'jpg' : 'mp4';
-  const extension = extensionFromName || fallbackExtension;
+function createMediaObjectKey(env: Env, extension: string): string {
   const now = new Date();
-  const key = [
-    'uploads',
+  return [
+    mediaUploadPrefix(env),
     String(now.getUTCFullYear()),
     String(now.getUTCMonth() + 1).padStart(2, '0'),
     `${crypto.randomUUID()}.${extension}`,
   ].join('/');
+}
 
-  await env.MEDIA.put(key, file.stream(), {
-    httpMetadata: {
-      contentType: file.type,
-      cacheControl: 'public, max-age=31536000, immutable',
-    },
-    customMetadata: {
-      originalName: file.name.slice(0, 255),
-    },
+function assertUploadKey(env: Env, key: string): string {
+  const normalized = key.replace(/^\/+/, '');
+  if (
+    !normalized.startsWith(`${mediaUploadPrefix(env)}/`) ||
+    normalized.includes('..') ||
+    normalized.length > 500
+  ) {
+    throw new HttpError(400, '媒体路径无效');
+  }
+  return normalized;
+}
+
+async function signMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const contentType = requiredString(
+    body,
+    'contentType',
+    '文件类型',
+    100,
+  );
+  const size = optionalNumber(body, 'size');
+  if (size === undefined) {
+    throw new HttpError(400, '缺少文件大小');
+  }
+  const policy = mediaUploadPolicy(contentType, size);
+  const key = createMediaObjectKey(env, policy.extension);
+  const signed = await createOssSignedUrl(env, key, 'PUT', {
+    contentType,
+    expiresSeconds: 15 * 60,
   });
+
+  return ok({
+    key,
+    uploadUrl: signed.url,
+    url: mediaUrl(env, key),
+    headers: {
+      'content-type': contentType,
+    },
+    contentType,
+    size,
+    expiresAt: signed.expiresAt,
+  });
+}
+
+async function confirmMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const key = assertUploadKey(
+    env,
+    requiredString(body, 'key', '媒体路径', 500),
+  );
+  const contentType = requiredString(
+    body,
+    'contentType',
+    '文件类型',
+    100,
+  );
+  const size = optionalNumber(body, 'size');
+  if (size === undefined) {
+    throw new HttpError(400, '缺少文件大小');
+  }
+  const policy = mediaUploadPolicy(contentType, size);
+
+  const metadata = await getOssObjectMetadata(env, key);
+  if (!metadata) {
+    throw new HttpError(400, 'OSS 中未找到刚上传的文件');
+  }
+  const actualSize = metadata.size;
+  if (actualSize !== size || actualSize > policy.maxSize) {
+    await deleteOssObject(env, key).catch(() => undefined);
+    throw new HttpError(400, 'OSS 文件大小校验失败');
+  }
+  const actualContentType = metadata.contentType;
+  if (actualContentType && actualContentType !== contentType) {
+    await deleteOssObject(env, key).catch(() => undefined);
+    throw new HttpError(400, 'OSS 文件类型校验失败');
+  }
 
   return ok(
     {
       key,
       url: mediaUrl(env, key),
-      contentType: file.type,
-      size: file.size,
+      contentType,
+      size,
     },
     { status: 201 },
   );
@@ -680,18 +755,28 @@ async function adminApi(
     return ok({ success: true });
   }
 
-  if (pathname === '/api/admin/media' && method === 'POST') {
-    return uploadMedia(request, env);
+  if (
+    pathname === '/api/admin/media/sign' &&
+    method === 'POST'
+  ) {
+    return signMediaUpload(request, env);
+  }
+
+  if (
+    pathname === '/api/admin/media/confirm' &&
+    method === 'POST'
+  ) {
+    return confirmMediaUpload(request, env);
   }
 
   if (pathname.startsWith('/api/admin/media/') && method === 'DELETE') {
-    const key = decodeURIComponent(
-      pathname.slice('/api/admin/media/'.length),
+    const key = assertUploadKey(
+      env,
+      decodeURIComponent(
+        pathname.slice('/api/admin/media/'.length),
+      ),
     );
-    if (!key.startsWith('uploads/')) {
-      throw new HttpError(400, '媒体路径无效');
-    }
-    await env.MEDIA.delete(key);
+    await deleteOssObject(env, key);
     return ok({ key });
   }
 

@@ -1,16 +1,17 @@
 # PhotoBlock
 
 `mkrro.com` 摄影师作品集网站。前端保留原有 React UI，后端使用
-Cloudflare Workers、D1 和 R2。
+Cloudflare Workers、D1 和阿里云 OSS。
 
 ## 当前状态
 
 - React 页面、暗房夜金视觉和交互动效保持不变。
 - 首页、关于、合作和个人资料从 D1 动态读取。
 - 管理后台支持作品、系列、分类、轮播图和动态文案管理。
-- 图片上传至 R2，并通过 `/media/*` 或自定义媒体域名访问。
+- 图片上传至阿里云 OSS，并通过 `/media/*` 或自定义媒体域名访问。
 - 管理接口支持 Cloudflare Access 与 HttpOnly Cookie 两种鉴权方式。
 - Worker 提供 `/sitemap.xml`、`/robots.txt` 和安全响应头。
+- 入场、页面切换和点击分别使用独立音频策略，并支持全局静音。
 
 ## Cloudflare 本地启动
 
@@ -24,16 +25,18 @@ Cloudflare Workers、D1 和 R2。
 
    ```powershell
    pnpm exec wrangler d1 create photoblock
-   pnpm exec wrangler r2 bucket create photoblock-media
    ```
 
 3. 把 D1 返回的 `database_id` 写入 `wrangler.jsonc`。
 
-4. 创建本地配置并设置媒体域名：
+4. 创建本地配置并填写阿里云 OSS RAM 凭证：
 
    ```powershell
    Copy-Item .dev.vars.example .dev.vars
    ```
+
+   本地开发使用 `.dev.vars` 中的 `ALIYUN_OSS_*` 配置。
+   AccessKey 只使用 RAM 子账号，不要提交到仓库。
 
 5. 初始化本地 D1 并启动：
 
@@ -44,6 +47,13 @@ Cloudflare Workers、D1 和 R2。
    ```
 
 健康检查地址为 `http://localhost:8787/api/health`。
+
+音频资源位于 `client/public/audio/`：
+
+- `gallery-intro.mp3`：入场氛围音，并截取前段用于页面切换。
+- `shutter.mp3`：所有用户点击的快门声。
+
+浏览器可能因自动播放策略拦截首次入场音；用户首次交互后，点击和页面切换音效可正常播放。
 
 管理页地址是 `http://localhost:8787/admin`。首次登录使用 `.dev.vars` 中的
 `ADMIN_BOOTSTRAP_USERNAME` 和 `ADMIN_BOOTSTRAP_PASSWORD`。
@@ -72,6 +82,8 @@ pnpm exec wrangler secret put ADMIN_BOOTSTRAP_PASSWORD
 pnpm exec wrangler secret put VIEW_HASH_SECRET
 pnpm exec wrangler secret put CF_ACCESS_AUD
 pnpm exec wrangler secret put CF_ACCESS_TEAM_DOMAIN
+pnpm exec wrangler secret put ALIYUN_OSS_ACCESS_KEY_ID
+pnpm exec wrangler secret put ALIYUN_OSS_ACCESS_KEY_SECRET
 ```
 
 ## Cloudflare Access
@@ -81,8 +93,8 @@ pnpm exec wrangler secret put CF_ACCESS_TEAM_DOMAIN
 - `mkrro.com/admin*`
 - `mkrro.com/api/admin/*`
 
-只允许作者本人邮箱访问。游客访问首页、作品页、公开 API 和
-`media.mkrro.com` 时不会被要求登录。
+只允许作者本人邮箱访问。游客访问首页、作品页和公开 API
+时不会被要求登录。
 
 `CF_ACCESS_AUD` 为 Access 应用的 Audience Tag；
 `CF_ACCESS_TEAM_DOMAIN` 为 Cloudflare Zero Trust 团队域名。
@@ -91,8 +103,9 @@ pnpm exec wrangler secret put CF_ACCESS_TEAM_DOMAIN
 上线前必须完成：
 
 - 把 `wrangler.jsonc` 中的占位 D1 ID 替换为真实 ID。
-- 将 `MEDIA_BASE_URL` 改为 `https://media.mkrro.com`。
-- 在 R2 中绑定 `media.mkrro.com` 自定义域名。
+- 在阿里云 OSS 中配置 CORS、RAM 子账号和私有 Bucket。
+- CDN 配置完成后，将 `MEDIA_BASE_URL` 改为
+  `https://media.mkrro.com`。
 - 在 Cloudflare 控制台配置 `/admin` 与 `/api/admin/*` 的 Access 策略。
 - 首次登录后上传正式作品与个人资料。
 

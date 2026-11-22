@@ -8,6 +8,7 @@ import {
 import Layout from './components/Layout';
 import HomePage from './pages/HomePage/HomePage';
 import AdminGuard from './components/AdminGuard';
+import { usePageTransitionSound } from '@client/src/hooks/useShutterSound';
 
 const SeriesDetailPage = lazy(
   () => import('./pages/SeriesDetailPage/SeriesDetailPage'),
@@ -44,6 +45,7 @@ const RouteFallback = () => (
 
 const RoutesComponent = () => {
   const location = useLocation();
+  usePageTransitionSound(`${location.pathname}${location.search}`);
 
   useEffect(() => {
     const path = location.pathname;
