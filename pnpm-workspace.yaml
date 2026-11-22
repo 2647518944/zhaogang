@@ -1,6 +1,6 @@
-onlyBuiltDependencies:
-  - '@nestjs/core'
-  - '@swc/core'
-  - core-js
-  - esbuild
-  - workerd
+allowBuilds:
+  '@nestjs/core': true
+  '@swc/core': true
+  core-js: true
+  esbuild: true
+  workerd: true
