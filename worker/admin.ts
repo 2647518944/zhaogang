@@ -623,6 +623,56 @@ async function confirmMediaUpload(
   );
 }
 
+async function proxyMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const form = await request.formData();
+  const file = form.get('file');
+  if (!(file instanceof File)) {
+    throw new HttpError(400, '请选择要上传的文件');
+  }
+  const policy = mediaUploadPolicy(file.type, file.size);
+  const key = createMediaObjectKey(env, policy.extension);
+  const signed = await createOssSignedUrl(env, key, 'PUT', {
+    contentType: file.type,
+    expiresSeconds: 15 * 60,
+  });
+  const response = await fetch(signed.url, {
+    method: 'PUT',
+    headers: {
+      'content-type': file.type,
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    throw new HttpError(
+      502,
+      `上传到 OSS 失败（HTTP ${response.status}）`,
+    );
+  }
+
+  const metadata = await getOssObjectMetadata(env, key);
+  if (
+    !metadata ||
+    metadata.size !== file.size ||
+    metadata.contentType !== file.type
+  ) {
+    await deleteOssObject(env, key).catch(() => undefined);
+    throw new HttpError(502, 'OSS 文件校验失败');
+  }
+
+  return ok(
+    {
+      key,
+      url: mediaUrl(env, key),
+      contentType: file.type,
+      size: file.size,
+    },
+    { status: 201 },
+  );
+}
+
 async function updateHomepageCopy(
   env: Env,
   body: JsonObject,
@@ -767,6 +817,13 @@ async function adminApi(
     method === 'POST'
   ) {
     return confirmMediaUpload(request, env);
+  }
+
+  if (
+    pathname === '/api/admin/media/proxy' &&
+    method === 'POST'
+  ) {
+    return proxyMediaUpload(request, env);
   }
 
   if (pathname.startsWith('/api/admin/media/') && method === 'DELETE') {

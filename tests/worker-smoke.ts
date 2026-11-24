@@ -257,6 +257,30 @@ async function main() {
   assert.equal(uploadResponse.status, 201);
   assert.match(upload.data.url, /^\/media\//);
 
+  const proxyForm = new FormData();
+  proxyForm.append(
+    'file',
+    new File([new Uint8Array([80, 82, 79, 88, 89])], 'proxy.png', {
+      type: 'image/png',
+    }),
+  );
+  const proxyUploadResponse = await request('/api/admin/media/proxy', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: proxyForm,
+  });
+  const proxyUpload = await jsonResponse(proxyUploadResponse);
+  assert.equal(proxyUploadResponse.status, 201);
+  assert.match(proxyUpload.data.url, /^\/media\//);
+  const proxyDeleteResponse = await request(
+    `/api/admin/media/${encodeURIComponent(proxyUpload.data.key)}`,
+    {
+      method: 'DELETE',
+      headers: adminHeaders,
+    },
+  );
+  assert.equal(proxyDeleteResponse.status, 200);
+
   const categoryResponse = await request('/api/admin/categories', {
     method: 'POST',
     headers: {

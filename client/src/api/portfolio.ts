@@ -216,6 +216,18 @@ interface MediaUploadTicket {
   expiresAt: string;
 }
 
+async function uploadMediaViaWorker(
+  file: File,
+): Promise<MediaUploadResult> {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await axiosForBackend.post<MediaUploadResult>(
+    `${API_PREFIX}/admin/media/proxy`,
+    body,
+  );
+  return response.data.data;
+}
+
 export const uploadMedia = async (
   file: File,
 ): Promise<MediaUploadResult> => {
@@ -228,11 +240,17 @@ export const uploadMedia = async (
     },
   );
   const ticket = signed.data.data;
-  const upload = await fetch(ticket.uploadUrl, {
-    method: 'PUT',
-    headers: ticket.headers,
-    body: file,
-  });
+  let upload: Response;
+  try {
+    upload = await fetch(ticket.uploadUrl, {
+      method: 'PUT',
+      headers: ticket.headers,
+      body: file,
+    });
+  } catch {
+    // OSS CORS may not include every local or preview origin.
+    return uploadMediaViaWorker(file);
+  }
   if (!upload.ok) {
     throw new Error(
       `上传到阿里云 OSS 失败（HTTP ${upload.status}）`,
