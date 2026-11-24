@@ -108,7 +108,7 @@ const RoutesComponent = () => {
           <Route path="cooperation" element={<CooperationPage />} />
           <Route path="admin/login" element={<AdminLoginPage />} />
           <Route
-            path="admin"
+            path="admin/*"
             element={
               <AdminGuard>
                 <AdminPage />

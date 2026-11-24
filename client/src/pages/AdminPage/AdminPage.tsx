@@ -1,4 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   useMutation,
@@ -120,6 +125,7 @@ import {
   TabsTrigger,
 } from '@client/src/components/ui/tabs';
 import Image from '@client/src/components/ui/image';
+import ShutterLogo from '@client/src/components/ShutterLogo';
 import { cn } from '@client/src/lib/utils';
 import * as portfolio from '@client/src/api/portfolio';
 import {
@@ -817,7 +823,7 @@ const HomepageCopyPanel: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl space-y-10">
+    <div className="admin-content-panel mx-auto max-w-5xl space-y-10">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl">首页文案</h2>
@@ -831,7 +837,7 @@ const HomepageCopyPanel: React.FC = () => {
       </div>
 
       {HOMEPAGE_COPY_SECTIONS.map((section) => (
-        <div key={section.title} className="space-y-5">
+        <div key={section.title} className="admin-form-section space-y-5">
           <div className="border-b border-border pb-3">
             <h3 className="font-display text-xl font-medium">{section.title}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -966,7 +972,7 @@ const ProfileCopyPanel: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl space-y-10">
+    <div className="admin-content-panel mx-auto max-w-5xl space-y-10">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl">个人档案</h2>
@@ -980,7 +986,7 @@ const ProfileCopyPanel: React.FC = () => {
       </div>
 
       {PROFILE_COPY_SECTIONS.map((section) => (
-        <div key={section.title} className="space-y-5">
+        <div key={section.title} className="admin-form-section space-y-5">
           <div className="border-b border-border pb-3">
             <h3 className="font-display text-xl font-medium">{section.title}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -1111,7 +1117,7 @@ const CooperationPanel: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl space-y-10">
+    <div className="admin-content-panel mx-auto max-w-5xl space-y-10">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl">商业合作</h2>
@@ -1125,7 +1131,7 @@ const CooperationPanel: React.FC = () => {
       </div>
 
       {COOPERATION_COPY_SECTIONS.map((section) => (
-        <div key={section.title} className="space-y-5">
+        <div key={section.title} className="admin-form-section space-y-5">
           <div className="border-b border-border pb-3">
             <h3 className="font-display text-xl font-medium">{section.title}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -1387,7 +1393,7 @@ const HeroCarouselPanel: React.FC = () => {
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl">Hero 轮播</h2>
@@ -3344,7 +3350,26 @@ const ArtworkCard: React.FC<ArtworkCardProps> = ({
 const AdminPage: React.FC = () => {
   const queryClient = useQueryClient();
   const logoutMutation = useAdminLogout();
-  const [activeTab, setActiveTab] = useState<'image' | 'video' | 'settings' | 'hero-carousel' | 'homepage-copy' | 'profile' | 'cooperation'>('image');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const adminSegments = location.pathname
+    .replace(/^\/admin\/?/, '')
+    .split('/')
+    .filter(Boolean);
+  const adminSection = adminSegments[0] ?? '';
+  const adminSubsection = adminSegments[1] ?? '';
+  const uploadSection: 'image' | 'video' | 'hero-carousel' | null =
+    adminSection === 'upload' &&
+    ['image', 'video', 'hero'].includes(adminSubsection)
+      ? (adminSubsection === 'hero'
+          ? 'hero-carousel'
+          : (adminSubsection as 'image' | 'video'))
+      : null;
+  const copySection: 'homepage' | 'profile' | 'cooperation' | null =
+    adminSection === 'copy' &&
+    ['homepage', 'profile', 'cooperation'].includes(adminSubsection)
+      ? (adminSubsection as 'homepage' | 'profile' | 'cooperation')
+      : null;
   const [subTab, setSubTab] = useState<'artworks' | 'series' | 'categories'>('artworks');
 
   // Filters
@@ -3353,11 +3378,45 @@ const AdminPage: React.FC = () => {
 
   // Reset filters when switching between image/video sections
   useEffect(() => {
-    if (activeTab === 'image' || activeTab === 'video') {
+    if (uploadSection === 'image' || uploadSection === 'video') {
       setFilterSeriesId('');
       setFilterCategoryId('');
+      setSubTab('artworks');
     }
-  }, [activeTab]);
+  }, [uploadSection]);
+
+  useEffect(() => {
+    let target = '';
+    if (adminSection === 'upload' && uploadSection) return;
+    if (adminSection === 'copy' && copySection) return;
+    if (adminSection === 'settings' && !adminSubsection) return;
+
+    if (adminSection === 'upload') {
+      target = '/admin/upload/image';
+    } else if (adminSection === 'copy') {
+      target = '/admin/copy/homepage';
+    } else if (adminSection === 'settings') {
+      target = '/admin/settings';
+    } else {
+      target = '/admin/upload/image';
+    }
+
+    if (location.pathname !== target) {
+      navigate(target, { replace: true });
+    }
+  }, [
+    adminSection,
+    adminSubsection,
+    copySection,
+    location.pathname,
+    navigate,
+    uploadSection,
+  ]);
+
+  useEffect(() => {
+    document.body.classList.add('admin-theme');
+    return () => document.body.classList.remove('admin-theme');
+  }, []);
 
   // Artwork dialog state
   const [artworkDialogOpen, setArtworkDialogOpen] = useState(false);
@@ -3383,7 +3442,9 @@ const AdminPage: React.FC = () => {
   /* --- Queries --- */
 
   const currentMediaType: 'image' | 'video' | null =
-    activeTab === 'image' || activeTab === 'video' ? activeTab : null;
+    uploadSection === 'image' || uploadSection === 'video'
+      ? uploadSection
+      : null;
 
   const { data: seriesData, isLoading: seriesLoading } = useQuery({
     queryKey: ['series-list', currentMediaType],
@@ -3630,92 +3691,168 @@ const AdminPage: React.FC = () => {
   return (
     <>
       <div className="admin-page min-h-screen bg-background text-foreground">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <div className="admin-shell mx-auto px-4 py-6 sm:px-6 sm:py-8">
           {/* Header */}
-          <header className="mb-10 flex items-start justify-between gap-4">
-            <div>
-              <h1 className="font-display text-3xl text-foreground tracking-wide sm:text-4xl md:text-5xl">
-                作品管理
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                管理作品、系列、图片和个人动态文案
-              </p>
-            </div>
+          <header className="admin-topbar flex items-center justify-between gap-4">
+            <Link
+              to="/"
+              className="flex items-center gap-3 text-foreground transition-opacity hover:opacity-80"
+              aria-label="返回公开网站"
+            >
+              <ShutterLogo size={34} />
+              <span>
+                <span className="block text-sm font-semibold tracking-[0.12em]">
+                  光影诗篇
+                </span>
+                <span className="mt-0.5 block font-mono text-[8px] tracking-[0.24em] text-muted-foreground">
+                  CONTENT ADMIN
+                </span>
+              </span>
+            </Link>
             <Button
               variant="outline"
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
+              className="admin-logout-button"
             >
               <LogOut className="h-4 w-4 mr-2" />
               退出登录
             </Button>
           </header>
 
-          {/* Top-level Tabs */}
-          <Tabs
-            value={activeTab}
-            onValueChange={(v) => setActiveTab(v as 'image' | 'video' | 'settings' | 'hero-carousel' | 'homepage-copy' | 'profile' | 'cooperation')}
-            className="w-full"
-          >
-            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-sm bg-muted/60 p-1">
-              <TabsTrigger
-                value="image"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <ImageIcon className="h-4 w-4 mr-2" />
-                图片作品
-              </TabsTrigger>
-              <TabsTrigger
-                value="video"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <Film className="h-4 w-4 mr-2" />
-                视频作品
-              </TabsTrigger>
-              <TabsTrigger
-                value="settings"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <Settings className="h-4 w-4 mr-2" />
-                站点设置
-              </TabsTrigger>
-              <TabsTrigger
-                value="hero-carousel"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <Images className="h-4 w-4 mr-2" />
-                Hero 轮播
-              </TabsTrigger>
-              <TabsTrigger
-                value="homepage-copy"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <Pencil className="h-4 w-4 mr-2" />
-                首页文案
-              </TabsTrigger>
-              <TabsTrigger
-                value="profile"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <UserIcon className="h-4 w-4 mr-2" />
-                个人档案
-              </TabsTrigger>
-              <TabsTrigger
-                value="cooperation"
-                className="px-3 py-2 data-[state=active]:bg-background sm:px-4"
-              >
-                <Handshake className="h-4 w-4 mr-2" />
-                商业合作
-              </TabsTrigger>
-            </TabsList>
+          <h1 className="sr-only">作品管理系统</h1>
 
-          </Tabs>
+          <nav className="admin-page-nav" aria-label="管理功能区">
+            <Link
+              to="/admin/upload/image"
+              className={cn(adminSection === 'upload' && 'is-active')}
+            >
+              <Upload className="h-4 w-4" />
+              上传
+            </Link>
+            <Link
+              to="/admin/copy/homepage"
+              className={cn(adminSection === 'copy' && 'is-active')}
+            >
+              <Pencil className="h-4 w-4" />
+              文案
+            </Link>
+            <Link
+              to="/admin/settings"
+              className={cn(adminSection === 'settings' && 'is-active')}
+            >
+              <Settings className="h-4 w-4" />
+              站点设置
+            </Link>
+          </nav>
+
+          {adminSection === 'upload' && (
+            <nav className="admin-section-nav" aria-label="上传类型">
+              <Link
+                to="/admin/upload/image"
+                className={cn(
+                  uploadSection === 'image' && 'is-active',
+                )}
+              >
+                <ImageIcon className="h-4 w-4" />
+                图片作品
+              </Link>
+              <Link
+                to="/admin/upload/video"
+                className={cn(
+                  uploadSection === 'video' && 'is-active',
+                )}
+              >
+                <Film className="h-4 w-4" />
+                视频作品
+              </Link>
+              <Link
+                to="/admin/upload/hero"
+                className={cn(
+                  uploadSection === 'hero-carousel' && 'is-active',
+                )}
+              >
+                <Images className="h-4 w-4" />
+                Hero 轮播
+              </Link>
+            </nav>
+          )}
+
+          {adminSection === 'copy' && (
+            <nav className="admin-section-nav" aria-label="文案页面">
+              <Link
+                to="/admin/copy/homepage"
+                className={cn(copySection === 'homepage' && 'is-active')}
+              >
+                <Pencil className="h-4 w-4" />
+                首页文案
+              </Link>
+              <Link
+                to="/admin/copy/profile"
+                className={cn(copySection === 'profile' && 'is-active')}
+              >
+                <UserIcon className="h-4 w-4" />
+                个人档案
+              </Link>
+              <Link
+                to="/admin/copy/cooperation"
+                className={cn(
+                  copySection === 'cooperation' && 'is-active',
+                )}
+              >
+                <Handshake className="h-4 w-4" />
+                商业合作
+              </Link>
+            </nav>
+          )}
 
           {/* Tab content area with AnimatePresence for cross-fade */}
-          <div className="mt-6 relative">
+          <div className="relative mt-8 sm:mt-10">
             <AnimatePresence mode="wait">
-              {(activeTab === 'image' || activeTab === 'video') && (
-                <TabPanel active key={activeTab} value={activeTab}>
+              {adminSection === 'upload' &&
+                uploadSection &&
+                uploadSection !== 'hero-carousel' && (
+                <TabPanel active key={uploadSection} value="upload-media">
+                  <div className="admin-upload-zone">
+                    <span className="admin-upload-icon">
+                      {uploadSection === 'video' ? (
+                        <Film className="h-7 w-7" />
+                      ) : (
+                        <ImageIcon className="h-7 w-7" />
+                      )}
+                    </span>
+                    <h2>
+                      {uploadSection === 'video'
+                        ? '上传视频作品'
+                        : '上传图片作品'}
+                    </h2>
+                    <p>
+                      {uploadSection === 'video'
+                        ? '支持 MP4、MOV、WebM，单个视频不超过 100 MB'
+                        : '支持 JPG、PNG、WebP、AVIF、GIF，单张图片不超过 20 MB'}
+                    </p>
+                    <div className="mt-8 flex flex-wrap justify-center gap-4">
+                      <Button
+                        className="admin-primary-button min-w-36"
+                        onClick={() => {
+                          setEditingArtwork(null);
+                          setArtworkDialogOpen(true);
+                        }}
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        选择文件
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="admin-secondary-button min-w-36"
+                        onClick={() => setBatchDialogOpen(true)}
+                      >
+                        <Files className="h-4 w-4 mr-2" />
+                        批量选择
+                      </Button>
+                    </div>
+                  </div>
+
                   {/* Sub tabs */}
                   <Tabs
                     value={subTab}
@@ -3752,23 +3889,15 @@ const AdminPage: React.FC = () => {
                       <TabPanel active={subTab === 'artworks'} value="artworks">
                         {/* Toolbar */}
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                              onClick={() => {
-                                setEditingArtwork(null);
-                                setArtworkDialogOpen(true);
-                              }}
-                            >
-                              <Plus className="h-4 w-4" />
-                              上传作品
-                            </Button>
-                            <Button
-                              variant="outline"
-                              onClick={() => setBatchDialogOpen(true)}
-                            >
-                              <Files className="h-4 w-4" />
-                              批量上传
-                            </Button>
+                          <div>
+                            <h3 className="text-lg font-semibold text-foreground">
+                              {uploadSection === 'video'
+                                ? '视频作品管理'
+                                : '图片作品管理'}
+                            </h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              管理已发布作品、系列和分类
+                            </p>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-3">
@@ -4088,28 +4217,29 @@ const AdminPage: React.FC = () => {
                 </TabPanel>
               )}
 
-              <TabPanel active={activeTab === 'settings'} value="settings">
-                <div className="space-y-16">
+              <TabPanel active={adminSection === 'settings'} value="settings">
+                <div className="admin-content-panel space-y-16">
                   <SiteSettingsPanel />
                   <StorageSettingsPanel />
                   <PasswordSettingsPanel />
                 </div>
               </TabPanel>
 
-              <TabPanel active={activeTab === 'hero-carousel'} value="hero-carousel">
-                <HeroCarouselPanel />
+              <TabPanel
+                active={
+                  uploadSection === 'hero-carousel'
+                }
+                value="upload-hero"
+              >
+                <div className="admin-content-panel">
+                  <HeroCarouselPanel />
+                </div>
               </TabPanel>
 
-              <TabPanel active={activeTab === 'homepage-copy'} value="homepage-copy">
-                <HomepageCopyPanel />
-              </TabPanel>
-
-              <TabPanel active={activeTab === 'profile'} value="profile">
-                <ProfileCopyPanel />
-              </TabPanel>
-
-              <TabPanel active={activeTab === 'cooperation'} value="cooperation">
-                <CooperationPanel />
+              <TabPanel active={adminSection === 'copy'} value="copy">
+                {copySection === 'homepage' && <HomepageCopyPanel />}
+                {copySection === 'profile' && <ProfileCopyPanel />}
+                {copySection === 'cooperation' && <CooperationPanel />}
               </TabPanel>
             </AnimatePresence>
           </div>
@@ -4129,7 +4259,7 @@ const AdminPage: React.FC = () => {
         <BatchArtworkDialog
           open={batchDialogOpen}
           onOpenChange={setBatchDialogOpen}
-          mediaType={activeTab === 'video' ? 'video' : 'image'}
+          mediaType={uploadSection === 'video' ? 'video' : 'image'}
           seriesList={seriesList}
           categoryList={categoryList}
           onUpload={(body, file) =>
@@ -4142,7 +4272,9 @@ const AdminPage: React.FC = () => {
           open={seriesDialogOpen}
           onOpenChange={setSeriesDialogOpen}
           editItem={editingSeries}
-          defaultMediaType={activeTab === 'image' || activeTab === 'video' ? activeTab : 'image'}
+          defaultMediaType={
+            uploadSection === 'video' ? 'video' : 'image'
+          }
           onSubmit={editingSeries ? handleUpdateSeries : handleCreateSeries}
         />
 
@@ -4151,7 +4283,9 @@ const AdminPage: React.FC = () => {
           open={categoryDialogOpen}
           onOpenChange={setCategoryDialogOpen}
           editItem={editingCategory}
-          defaultMediaType={activeTab === 'image' || activeTab === 'video' ? activeTab : 'image'}
+          defaultMediaType={
+            uploadSection === 'video' ? 'video' : 'image'
+          }
           onSubmit={
             editingCategory ? handleUpdateCategory : handleCreateCategory
           }

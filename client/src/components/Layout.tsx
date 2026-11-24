@@ -747,11 +747,11 @@ const Layout = () => {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {!isAdminRoute && <CameraCursor />}
-      <Nav />
-      <main className="flex-1 pt-20">
+      {!isAdminRoute && <Nav />}
+      <main className={cn('flex-1', !isAdminRoute && 'pt-20')}>
         <Outlet />
       </main>
-      <Footer />
+      {!isAdminRoute && <Footer />}
     </div>
   );
 };
