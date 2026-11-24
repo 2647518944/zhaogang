@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X, Instagram, Mail, ChevronDown, Volume2, VolumeX } from 'lucide-react';
+import { Menu, X, Instagram, Mail, ChevronDown } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
 import CameraCursor from '@client/src/components/CameraCursor';
@@ -11,16 +11,11 @@ import signatureImg from '@client/src/assets/signature.png';
 import * as portfolio from '@client/src/api/portfolio';
 import { UniversalLink } from '@client/src/components/UniversalLink';
 import { Image } from '@client/src/components/ui/image';
-import { useShutterSoundPreference } from '@client/src/hooks/useShutterSound';
 import type { Category } from '@shared/api.interface';
 
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const {
-    enabled: soundEnabled,
-    toggle: toggleSound,
-  } = useShutterSoundPreference();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const logoBtnRef = useRef<HTMLButtonElement>(null);
@@ -116,7 +111,7 @@ const Nav = () => {
         scrolled ? 'nav-scrolled' : 'nav-top',
       )}
     >
-      <nav className="site-nav mx-auto flex max-w-7xl items-center justify-between px-6 py-5 md:px-12">
+      <nav className="site-nav mx-auto grid max-w-[96rem] grid-cols-[1fr_auto_1fr] items-center px-6 py-5 md:px-12">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <button
@@ -140,12 +135,21 @@ const Nav = () => {
 
         {/* Desktop Nav */}
         {!isMobile && (
-          <ul className="flex items-center gap-10">
+          <ul className="flex items-center justify-center gap-10">
             <NavDropdown
               label="作品"
               items={workNavItems}
               onSelect={handleNavClick}
             />
+            <li>
+              <button
+                type="button"
+                onClick={() => handleNavClick('/#journey')}
+                className="text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
+              >
+                历程
+              </button>
+            </li>
             <NavDropdown
               label="关于"
               items={[
@@ -154,30 +158,30 @@ const Nav = () => {
               ]}
               onSelect={handleNavClick}
             />
-            <li>
-              <button
-                type="button"
-                onClick={toggleSound}
-                className="text-foreground/60 transition-colors hover:text-primary"
-                aria-label={soundEnabled ? '关闭界面音效' : '开启界面音效'}
-                aria-pressed={soundEnabled}
-                title={soundEnabled ? '关闭界面音效' : '开启界面音效'}
-              >
-                {soundEnabled ? (
-                  <Volume2 size={17} strokeWidth={1.5} />
-                ) : (
-                  <VolumeX size={17} strokeWidth={1.5} />
-                )}
-              </button>
-            </li>
           </ul>
         )}
 
-        {/* Mobile Menu Button */}
-        {isMobile && (
+        {/* Right actions */}
+        {!isMobile ? (
+          <div className="flex items-center justify-end gap-3">
+            <UniversalLink
+              to="/cooperation"
+              className="flex h-10 w-10 items-center justify-center border border-border bg-foreground/[0.03] text-foreground/70 transition-all duration-300 hover:border-primary/60 hover:text-primary"
+              aria-label="联系合作"
+            >
+              <Mail size={17} strokeWidth={1.5} />
+            </UniversalLink>
+            <UniversalLink
+              to="/cooperation"
+              className="inline-flex h-10 items-center justify-center bg-primary px-6 text-[10px] font-semibold tracking-[0.22em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
+            >
+              联系合作
+            </UniversalLink>
+          </div>
+        ) : (
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-2 text-foreground transition-colors hover:text-primary"
+            className="col-start-3 justify-self-end p-2 text-foreground transition-colors hover:text-primary"
             aria-label={mobileOpen ? '关闭菜单' : '打开菜单'}
             aria-expanded={mobileOpen}
           >
@@ -213,19 +217,10 @@ const Nav = () => {
               <li>
                 <button
                   type="button"
-                  onClick={toggleSound}
-                  className="flex w-full items-center justify-between py-4 text-left text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
-                  aria-label={
-                    soundEnabled ? '关闭界面音效' : '开启界面音效'
-                  }
-                  aria-pressed={soundEnabled}
+                  onClick={() => handleNavClick('/cooperation')}
+                  className="w-full py-4 text-left text-sm font-medium tracking-widest text-primary"
                 >
-                  界面音效
-                  {soundEnabled ? (
-                    <Volume2 size={18} strokeWidth={1.5} />
-                  ) : (
-                    <VolumeX size={18} strokeWidth={1.5} />
-                  )}
+                  联系合作
                 </button>
               </li>
             </ul>
@@ -659,41 +654,86 @@ const Footer = () => {
   const visibleLinks = socialLinks.filter(
     ({ key }) => settings?.[key] && settings[key].trim().length > 0,
   );
+  const cooperationEmail =
+    homepageCopy?.cooperationEmail?.trim() ||
+    settings?.email?.trim() ||
+    '';
+  const cooperationPhone = homepageCopy?.cooperationPhone?.trim() || '';
+  const currentYear = new Date().getFullYear();
 
   return (
     <footer className="border-t border-border bg-background">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-10 md:flex-row md:items-center md:justify-between md:px-12">
-        <p className="text-sm text-muted-foreground">
-          {homepageCopy?.footerCopyright ||
-            '© 2024 Atops鹿野工作室'}
-        </p>
+      <div className="mx-auto max-w-7xl px-6 md:px-12">
+        <div className="flex flex-col gap-8 py-12 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-4">
+            <ShutterLogo size={44} />
+            <div>
+              <p className="font-display text-2xl font-light tracking-[0.08em]">
+                光影诗篇
+              </p>
+              <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.3em] text-muted-foreground">
+                Fine Art Photography
+              </p>
+            </div>
+          </div>
 
-        <p className="order-last text-xs text-muted-foreground/60 md:order-none">
-          所有图片均受版权保护
-        </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {visibleLinks.map(({ key, label, icon: Icon }) => (
+              <UniversalLink
+                key={key}
+                to={getSocialHref(settings![key])}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-11 w-11 items-center justify-center border border-border bg-foreground/[0.035] text-foreground/65 transition-all duration-300 hover:border-primary/60 hover:text-primary"
+                aria-label={label}
+              >
+                <Icon size={18} />
+              </UniversalLink>
+            ))}
+            {settings?.email && settings.email.trim().length > 0 && (
+              <UniversalLink
+                to={`mailto:${settings.email.trim()}`}
+                className="flex h-11 w-11 items-center justify-center border border-border bg-foreground/[0.035] text-foreground/65 transition-all duration-300 hover:border-primary/60 hover:text-primary"
+                aria-label="Email"
+              >
+                <Mail size={18} />
+              </UniversalLink>
+            )}
+          </div>
+        </div>
 
-        <div className="flex items-center gap-5">
-          {visibleLinks.map(({ key, label, icon: Icon }) => (
-            <UniversalLink
-              key={key}
-              to={getSocialHref(settings![key])}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-foreground/60 transition-colors hover:text-primary"
-              aria-label={label}
-            >
-              <Icon size={18} />
-            </UniversalLink>
-          ))}
-          {settings?.email && settings.email.trim().length > 0 && (
-            <UniversalLink
-              to={`mailto:${settings.email.trim()}`}
-              className="text-foreground/60 transition-colors hover:text-primary"
-              aria-label="Email"
-            >
-              <Mail size={18} />
-            </UniversalLink>
-          )}
+        <div className="grid gap-5 border-t border-border py-7 text-xs leading-7 text-muted-foreground md:grid-cols-2 md:items-end">
+          <div className="space-y-1">
+            {cooperationEmail && (
+              <p>
+                商业合作：邮箱
+                <UniversalLink
+                  to={`mailto:${cooperationEmail}`}
+                  className="ml-2 text-foreground/75 transition-colors hover:text-primary"
+                >
+                  {cooperationEmail}
+                </UniversalLink>
+              </p>
+            )}
+            {cooperationPhone && (
+              <p>
+                联系电话：
+                <UniversalLink
+                  to={`tel:${cooperationPhone}`}
+                  className="ml-2 text-foreground/75 transition-colors hover:text-primary"
+                >
+                  {cooperationPhone}
+                </UniversalLink>
+              </p>
+            )}
+          </div>
+
+          <div className="md:text-right">
+            <p>所有作品均受版权保护</p>
+            <p className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground/55">
+              © {currentYear} 光影诗篇
+            </p>
+          </div>
         </div>
       </div>
     </footer>
@@ -701,9 +741,12 @@ const Footer = () => {
 };
 
 const Layout = () => {
+  const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <CameraCursor />
+      {!isAdminRoute && <CameraCursor />}
       <Nav />
       <main className="flex-1 pt-20">
         <Outlet />

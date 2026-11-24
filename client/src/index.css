@@ -321,22 +321,6 @@ body::before {
   background: var(--primary);
 }
 
-.site-header::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 8%;
-  left: 8%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--primary) 60%, transparent),
-    transparent
-  );
-  opacity: 0.65;
-}
-
 .nav-top {
   background: linear-gradient(
     180deg,
@@ -948,6 +932,12 @@ body::before {
 
 .stats-stage::after {
   right: 6%;
+}
+
+.timeline-copy {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  white-space: normal;
 }
 
 .lucide {

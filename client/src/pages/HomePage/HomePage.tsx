@@ -84,11 +84,11 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   cooperationEyebrow: '',
   cooperationTitle: '',
   cooperationScope: '',
-  cooperationEmail: '',
+  cooperationEmail: '2647518944@qq.com',
   cooperationWechat: '',
-  cooperationPhone: '',
+  cooperationPhone: '15566600320',
   cooperationProcess: '',
-  footerCopyright: '© 2024 Atops鹿野工作室',
+  footerCopyright: '所有作品均受版权保护',
 };
 
 const useHomepageCopy = (): HomepageCopy => {
@@ -106,6 +106,35 @@ const HONORS_DEFAULT = [
   'Sony World Photography Awards Winner',
   'National Geographic Contributor',
 ];
+
+interface JourneyEntry {
+  year: number;
+  text: string;
+  category: string;
+}
+
+function buildJourneyEntries(copy: HomepageCopy): JourneyEntry[] {
+  const sources = [
+    { category: '经历', value: copy.resumeExperience },
+    { category: '荣誉', value: copy.resumeAwards },
+    { category: '展览', value: copy.resumeExhibitions },
+  ];
+  const entries: JourneyEntry[] = [];
+
+  for (const source of sources) {
+    for (const line of source.value.split('\n')) {
+      const match = line.trim().match(/^(\d{4})\s*[-—]\s*(.+)$/);
+      if (!match) continue;
+      entries.push({
+        year: Number(match[1]),
+        text: match[2].trim(),
+        category: source.category,
+      });
+    }
+  }
+
+  return entries.sort((a, b) => a.year - b.year);
+}
 
 /* ---------- shared variants ---------- */
 
@@ -162,10 +191,7 @@ const SectionTitle: React.FC<{
 
 /* ---------- Animated Counter ---------- */
 
-const AnimatedNumber: React.FC<{ value: number; suffix?: string }> = ({
-  value,
-  suffix = '',
-}) => {
+const AnimatedNumber: React.FC<{ value: number }> = ({ value }) => {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: '-100px 0px' });
   const spring = useSpring(0, {
@@ -192,10 +218,9 @@ const AnimatedNumber: React.FC<{ value: number; suffix?: string }> = ({
   return (
     <div
       ref={ref}
-      className="font-number text-5xl font-bold tracking-wide text-foreground md:text-7xl"
+      className="font-display text-6xl font-light tracking-[0.04em] text-foreground [font-variant-numeric:tabular-nums] md:text-8xl"
     >
       <motion.span>{display}</motion.span>
-      <span className="font-number font-bold text-foreground/35">{suffix}</span>
     </div>
   );
 };
@@ -1535,10 +1560,10 @@ const StatsSection: React.FC = () => {
   const countries = data?.countriesVisited ?? 0;
 
   const stats = [
-    { value: views, label: '作品浏览量', suffix: '+' },
-    { value: artworks, label: copy.statsArtworksLabel, suffix: '' },
-    { value: cities, label: copy.statsCitiesLabel, suffix: '+' },
-    { value: countries, label: copy.statsCountriesLabel, suffix: '+' },
+    { value: views, label: '作品浏览量' },
+    { value: artworks, label: copy.statsArtworksLabel },
+    { value: cities, label: copy.statsCitiesLabel },
+    { value: countries, label: copy.statsCountriesLabel },
   ];
 
   return (
@@ -1572,14 +1597,88 @@ const StatsSection: React.FC = () => {
               }}
               className="text-center"
             >
-              <AnimatedNumber
-                value={stat.value}
-                suffix={stat.value >= 1000 ? '' : stat.suffix}
-              />
+              <AnimatedNumber value={stat.value} />
               <p className="mt-3 text-xs font-medium tracking-[0.2em] text-muted-foreground md:text-sm">
                 {stat.label}
               </p>
             </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- Journey timeline ---------- */
+
+const JourneySection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const entries = buildJourneyEntries(copy);
+
+  if (entries.length === 0) return null;
+
+  return (
+    <section
+      id="journey"
+      className="overflow-hidden border-y border-border/70 bg-background py-24 md:py-32"
+    >
+      <div className="mx-auto max-w-7xl px-6 md:px-12">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={viewConfig}
+          variants={fadeInUp}
+          transition={{ duration: 0.7, ease: 'easeOut' }}
+          className="mb-14 md:mb-20"
+        >
+          <div className="ornament-divider mb-6">
+            <span />
+            <i />
+            <span />
+          </div>
+          <p className="text-center font-mono text-[9px] uppercase tracking-[0.4em] text-primary/65">
+            Journey Through Time
+          </p>
+          <h2 className="mt-4 text-center font-display text-4xl font-light md:text-6xl">
+            时间历程
+          </h2>
+        </motion.div>
+      </div>
+
+      <div className="overflow-x-auto pb-4">
+        <div
+          className="relative mx-auto grid min-w-[980px] max-w-[1500px] grid-cols-[repeat(auto-fit,minmax(140px,1fr))] px-12"
+          style={{
+            gridTemplateColumns: `repeat(${entries.length}, minmax(130px, 1fr))`,
+          }}
+        >
+          <span className="absolute left-12 right-12 top-[76px] border-t border-dashed border-primary/35" />
+          {entries.map((entry, index) => (
+            <motion.article
+              key={`${entry.year}-${entry.category}-${entry.text}`}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px 0px' }}
+              transition={{
+                duration: 0.6,
+                delay: index * 0.06,
+                ease: 'easeOut',
+              }}
+              className="relative min-h-[300px] border-r border-border/35 px-5 last:border-r-0"
+            >
+              <div className="mb-9 flex items-center justify-between">
+                <span className="font-display text-3xl font-light text-primary/80 md:text-4xl">
+                  {entry.year}
+                </span>
+                <span className="font-mono text-[8px] tracking-[0.22em] text-muted-foreground/50">
+                  {entry.category}
+                </span>
+              </div>
+              <span className="absolute right-5 top-[69px] h-3 w-3 rotate-45 border border-primary/70 bg-background" />
+              <p className="timeline-copy max-h-[190px] font-display text-base leading-7 tracking-[0.16em] text-foreground/72 md:text-lg">
+                {entry.text}
+              </p>
+            </motion.article>
           ))}
         </div>
       </div>
@@ -1780,7 +1879,7 @@ const HomePage: React.FC = () => {
               duration: reducedMotion ? 0.2 : 0.9,
               ease: [0.4, 0, 0.2, 1],
             }}
-            className="gallery-intro fixed inset-0 z-[200] flex items-center justify-center overflow-hidden"
+            className="gallery-intro fixed inset-0 z-[400] flex items-center justify-center overflow-hidden"
             aria-label="正在进入画廊"
             role="status"
           >
@@ -1884,6 +1983,7 @@ const HomePage: React.FC = () => {
         <VideoSeriesSection />
         <MoreVideoSeriesSection />
         <StatsSection />
+        <JourneySection />
         <MapSection />
         <CTASection />
       </motion.div>

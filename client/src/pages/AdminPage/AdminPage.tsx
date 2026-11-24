@@ -25,6 +25,8 @@ import {
   Handshake,
   Play,
   LogOut,
+  Files,
+  CheckCircle2,
 } from 'lucide-react';
 
 import type { MediaMetadata } from '@client/src/utils/media-metadata';
@@ -40,17 +42,19 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 
-const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'tiff', 'raw', 'arw'];
-const VIDEO_EXTENSIONS = ['mp4', 'mov', 'avi', 'mkv'];
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'];
+const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm'];
 
-const ARTWORK_IMAGE_EXTENSIONS = ['jpg', 'jpeg'];
+const IMAGE_ACCEPT = '.jpg,.jpeg,.png,.webp,.avif,.gif';
+const VIDEO_ACCEPT = '.mp4,.mov,.webm';
 
-const ARTWORK_VIDEO_EXTENSIONS = ['mp4', 'mov'];
+const ARTWORK_IMAGE_EXTENSIONS = IMAGE_EXTENSIONS;
+const ARTWORK_VIDEO_EXTENSIONS = VIDEO_EXTENSIONS;
 
 function validateArtworkVideoFile(file: File): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   if (!ARTWORK_VIDEO_EXTENSIONS.includes(ext)) {
-    return '仅支持MP4或MOV格式';
+    return '仅支持 MP4、MOV 或 WebM 格式';
   }
   return null;
 }
@@ -58,7 +62,7 @@ function validateArtworkVideoFile(file: File): string | null {
 function validateArtworkImageFile(file: File): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   if (!ARTWORK_IMAGE_EXTENSIONS.includes(ext)) {
-    return '仅支持JPG格式，请上传.jpg或.jpeg文件';
+    return '仅支持 JPG、PNG、WebP、AVIF 或 GIF 格式';
   }
   return null;
 }
@@ -66,11 +70,11 @@ function validateArtworkImageFile(file: File): string | null {
 function validateFile(file: File, type: 'image' | 'video'): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   if (type === 'image') {
-    if (!file.type.startsWith('image/') && !IMAGE_EXTENSIONS.includes(ext)) {
+    if (!IMAGE_EXTENSIONS.includes(ext)) {
       return '请上传图片格式文件';
     }
   } else {
-    if (!file.type.startsWith('video/') && !VIDEO_EXTENSIONS.includes(ext)) {
+    if (!VIDEO_EXTENSIONS.includes(ext)) {
       return '请上传视频格式文件';
     }
   }
@@ -666,7 +670,7 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   cooperationWechat: 'Atops-Studio',
   cooperationPhone: '15566600320',
   cooperationProcess: '1. 需求沟通 - 了解您的项目背景与拍摄需求\n2. 方案报价 - 出具拍摄方案与报价\n3. 确认档期 - 签订合同、确定拍摄时间\n4. 现场拍摄 - 专业团队执行拍摄\n5. 后期交付 - 精修成片按时交付',
-  footerCopyright: '© 2024 Atops鹿野工作室',
+  footerCopyright: '所有作品均受版权保护',
 };
 
 interface PortraitUploadFieldProps {
@@ -737,7 +741,7 @@ const PortraitUploadField: React.FC<PortraitUploadFieldProps> = ({ value, onChan
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_ACCEPT}
         className="hidden"
         disabled={uploading}
         onChange={(e) => {
@@ -1934,7 +1938,7 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept={mediaType === 'image' ? '.jpg,.jpeg' : '.mp4,.mov'}
+                accept={mediaType === 'image' ? IMAGE_ACCEPT : VIDEO_ACCEPT}
                 className="hidden"
                 onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
               />
@@ -1975,8 +1979,8 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
                   <p className="text-sm font-medium">拖拽文件到这里，或点击选择</p>
                   <p className="text-xs text-muted-foreground">
                     {mediaType === 'image'
-                      ? '支持 jpg、jpeg 格式'
-                      : '支持 mp4、mov 格式'}
+                      ? '支持 JPG、PNG、WebP、AVIF、GIF'
+                      : '支持 MP4、MOV、WebM'}
                   </p>
                 </div>
               )}
@@ -2004,11 +2008,13 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
           )}
 
           {/* Form fields */}
-          <div className="space-y-3">
+          <div className="relative z-10 space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="art-title">标题 *</Label>
               <Input
                 id="art-title"
+                autoFocus={!isEdit}
+                autoComplete="off"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="作品标题"
@@ -2228,6 +2234,454 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
   );
 };
 
+/* ---------- Batch artwork upload ---------- */
+
+type BatchItemStatus = 'pending' | 'uploading' | 'done' | 'error';
+
+interface BatchArtworkItem {
+  id: string;
+  file: File;
+  form: ArtworkFormData;
+  status: BatchItemStatus;
+  error?: string;
+}
+
+interface BatchArtworkDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  mediaType: 'image' | 'video';
+  seriesList: Series[];
+  categoryList: Category[];
+  onUpload: (
+    body: CreateArtworkRequest,
+    file: File,
+  ) => Promise<void>;
+}
+
+const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
+  open,
+  onOpenChange,
+  mediaType,
+  seriesList,
+  categoryList,
+  onUpload,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<BatchArtworkItem[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setItems([]);
+      setCurrentIndex(0);
+      setSubmitting(false);
+      setPreviewUrl('');
+    }
+  }, [open]);
+
+  const currentItem = items[currentIndex];
+
+  useEffect(() => {
+    if (!currentItem) {
+      setPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(currentItem.file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [currentItem]);
+
+  const addFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const nextItems: BatchArtworkItem[] = [];
+    for (const file of Array.from(files)) {
+      const error =
+        mediaType === 'image'
+          ? validateArtworkImageFile(file)
+          : validateArtworkVideoFile(file);
+      if (error) {
+        toast.error(`${file.name}：${error}`);
+        continue;
+      }
+      const title = file.name.replace(/\.[^.]+$/, '');
+      nextItems.push({
+        id: crypto.randomUUID(),
+        file,
+        form: {
+          ...ARTWORK_FORM_INIT,
+          title,
+        },
+        status: 'pending',
+      });
+    }
+    if (nextItems.length > 0) {
+      setItems((prev) => [...prev, ...nextItems]);
+      if (items.length === 0) setCurrentIndex(0);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const updateCurrentForm = <K extends keyof ArtworkFormData>(
+    key: K,
+    value: ArtworkFormData[K],
+  ) => {
+    setItems((prev) =>
+      prev.map((item, index) =>
+        index === currentIndex
+          ? {
+              ...item,
+              form: { ...item.form, [key]: value },
+              status: item.status === 'done' ? item.status : 'pending',
+              error: undefined,
+            }
+          : item,
+      ),
+    );
+  };
+
+  const removeItem = (index: number) => {
+    setItems((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
+    setCurrentIndex((index) => Math.max(0, Math.min(index, items.length - 2)));
+  };
+
+  const submitCurrent = async () => {
+    const item = items[currentIndex];
+    if (!item) return;
+    if (!item.form.title.trim()) {
+      toast.error('请填写作品标题');
+      return;
+    }
+
+    setSubmitting(true);
+    setItems((prev) =>
+      prev.map((entry, index) =>
+        index === currentIndex
+          ? { ...entry, status: 'uploading', error: undefined }
+          : entry,
+      ),
+    );
+
+    try {
+      const metadata =
+        mediaType === 'image'
+          ? await readImageMetadata(item.file)
+          : await readVideoMetadata(item.file);
+      const body: CreateArtworkRequest = {
+        title: item.form.title.trim(),
+        description: item.form.description || undefined,
+        imageUrl: '',
+        mediaType,
+        width: metadata.width,
+        height: metadata.height,
+        durationSeconds: metadata.durationSeconds,
+        fps: metadata.fps,
+        quality: metadata.quality,
+        fileSize: metadata.fileSize,
+        cameraModel: metadata.cameraModel,
+        lensModel: metadata.lensModel,
+        aperture: metadata.aperture,
+        shutterSpeed: metadata.shutterSpeed,
+        iso: metadata.iso,
+        focalLength: metadata.focalLength,
+        exposureCompensation: metadata.exposureCompensation,
+        whiteBalance: metadata.whiteBalance,
+        seriesId: item.form.seriesId || undefined,
+        categoryId: item.form.categoryId || undefined,
+        location: item.form.location || undefined,
+        takenAt: item.form.takenAt || undefined,
+      };
+      await onUpload(body, item.file);
+      setItems((prev) =>
+        prev.map((entry, index) =>
+          index === currentIndex
+            ? { ...entry, status: 'done' }
+            : entry,
+        ),
+      );
+      const nextIndex = items.findIndex(
+        (entry, index) =>
+          index !== currentIndex &&
+          entry.status !== 'done',
+      );
+      if (nextIndex >= 0) setCurrentIndex(nextIndex);
+    } catch (error) {
+      logger.error('批量上传作品失败', error);
+      setItems((prev) =>
+        prev.map((entry, index) =>
+          index === currentIndex
+            ? {
+                ...entry,
+                status: 'error',
+                error: getErrMsg(error),
+              }
+            : entry,
+        ),
+      );
+      toast.error(getErrMsg(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const completedCount = items.filter(
+    (item) => item.status === 'done',
+  ).length;
+  const allDone = items.length > 0 && completedCount === items.length;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl">
+            批量上传作品
+          </DialogTitle>
+          <DialogDescription>
+            一次选择多个文件，按顺序填写信息并逐个上传。
+          </DialogDescription>
+        </DialogHeader>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={mediaType === 'image' ? IMAGE_ACCEPT : VIDEO_ACCEPT}
+          className="hidden"
+          onChange={(event) => addFiles(event.target.files)}
+        />
+
+        {items.length === 0 ? (
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex min-h-56 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-border px-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/[0.03]"
+          >
+            <Files className="h-9 w-9 text-muted-foreground" />
+            <span className="font-medium">选择多个文件</span>
+            <span className="text-xs text-muted-foreground">
+              {mediaType === 'image'
+                ? '支持 JPG、PNG、WebP、AVIF、GIF；可一次多选'
+                : '支持 MP4、MOV、WebM；可一次多选'}
+            </span>
+          </button>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-[220px_1fr]">
+            <aside className="space-y-2">
+              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                <span>
+                  已完成 {completedCount}/{items.length}
+                </span>
+                <button
+                  type="button"
+                  className="text-primary"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  继续添加
+                </button>
+              </div>
+              <div className="max-h-72 space-y-1 overflow-y-auto md:max-h-[430px]">
+                {items.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setCurrentIndex(index)}
+                    className={cn(
+                      'flex w-full items-center gap-2 border px-3 py-2 text-left text-xs transition-colors',
+                      index === currentIndex
+                        ? 'border-primary/60 bg-primary/10'
+                        : 'border-border bg-card/40 hover:border-primary/40',
+                    )}
+                  >
+                    {item.status === 'done' ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                    ) : (
+                      <span className="h-4 w-4 shrink-0 rounded-full border border-muted-foreground/50 text-center font-mono text-[8px] leading-[14px]">
+                        {index + 1}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.form.title || item.file.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </aside>
+
+            {currentItem && (
+              <div className="space-y-4">
+                <div className="relative overflow-hidden border border-border bg-black/20">
+                  {mediaType === 'video' ? (
+                    <video
+                      src={previewUrl}
+                      muted
+                      controls
+                      className="max-h-56 w-full object-contain"
+                    />
+                  ) : (
+                    <img
+                      src={previewUrl}
+                      alt=""
+                      className="max-h-56 w-full object-contain"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeItem(currentIndex)}
+                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center bg-black/70 text-white hover:text-primary"
+                    aria-label="移除当前文件"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <Label htmlFor="batch-art-title">标题 *</Label>
+                    <Input
+                      id="batch-art-title"
+                      value={currentItem.form.title}
+                      onChange={(event) =>
+                        updateCurrentForm('title', event.target.value)
+                      }
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label htmlFor="batch-art-desc">描述</Label>
+                    <Textarea
+                      id="batch-art-desc"
+                      rows={3}
+                      value={currentItem.form.description}
+                      onChange={(event) =>
+                        updateCurrentForm(
+                          'description',
+                          event.target.value,
+                        )
+                      }
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div>
+                    <Label>所属系列</Label>
+                    <Select
+                      value={currentItem.form.seriesId}
+                      onValueChange={(value) =>
+                        updateCurrentForm('seriesId', value)
+                      }
+                    >
+                      <SelectTrigger className="mt-1.5 w-full">
+                        <SelectValue placeholder="选择系列" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">无</SelectItem>
+                        {seriesList.map((series) => (
+                          <SelectItem key={series.id} value={series.id}>
+                            {series.titleZh}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>所属分类</Label>
+                    <Select
+                      value={currentItem.form.categoryId}
+                      onValueChange={(value) =>
+                        updateCurrentForm('categoryId', value)
+                      }
+                    >
+                      <SelectTrigger className="mt-1.5 w-full">
+                        <SelectValue placeholder="选择分类" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">无</SelectItem>
+                        {categoryList.map((category) => (
+                          <SelectItem key={category.id} value={category.id}>
+                            {category.nameZh}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="batch-art-location">拍摄地点</Label>
+                    <Input
+                      id="batch-art-location"
+                      value={currentItem.form.location}
+                      onChange={(event) =>
+                        updateCurrentForm(
+                          'location',
+                          event.target.value,
+                        )
+                      }
+                      className="mt-1.5"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="batch-art-date">拍摄日期</Label>
+                    <Input
+                      id="batch-art-date"
+                      type="date"
+                      value={currentItem.form.takenAt}
+                      onChange={(event) =>
+                        updateCurrentForm(
+                          'takenAt',
+                          event.target.value,
+                        )
+                      }
+                      className="mt-1.5"
+                    />
+                  </div>
+                </div>
+
+                {currentItem.error && (
+                  <p className="text-xs text-destructive">
+                    {currentItem.error}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={submitting}
+          >
+            关闭
+          </Button>
+          {items.length > 0 && (
+            <Button
+              onClick={submitCurrent}
+              disabled={
+                submitting ||
+                allDone ||
+                !currentItem ||
+                currentItem.status === 'done'
+              }
+            >
+              {submitting && (
+                <ShutterSpinner
+                  size={16}
+                  className="mr-2 animate-spin"
+                />
+              )}
+              {allDone
+                ? '全部完成'
+                : currentItem?.status === 'done'
+                  ? '已上传'
+                  : '保存并继续'}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 /* ---------- Series Dialog ---------- */
 
 interface SeriesFormData {
@@ -2373,7 +2827,7 @@ const SeriesDialog: React.FC<SeriesDialogProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0] ?? null;
@@ -2654,7 +3108,7 @@ const CategoryDialog: React.FC<CategoryDialogProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0] ?? null;
@@ -2907,6 +3361,7 @@ const AdminPage: React.FC = () => {
 
   // Artwork dialog state
   const [artworkDialogOpen, setArtworkDialogOpen] = useState(false);
+  const [batchDialogOpen, setBatchDialogOpen] = useState(false);
   const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
 
   // Series dialog state
@@ -3297,15 +3752,24 @@ const AdminPage: React.FC = () => {
                       <TabPanel active={subTab === 'artworks'} value="artworks">
                         {/* Toolbar */}
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-                          <Button
-                            onClick={() => {
-                              setEditingArtwork(null);
-                              setArtworkDialogOpen(true);
-                            }}
-                          >
-                            <Plus className="h-4 w-4" />
-                            上传作品
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              onClick={() => {
+                                setEditingArtwork(null);
+                                setArtworkDialogOpen(true);
+                              }}
+                            >
+                              <Plus className="h-4 w-4" />
+                              上传作品
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() => setBatchDialogOpen(true)}
+                            >
+                              <Files className="h-4 w-4" />
+                              批量上传
+                            </Button>
+                          </div>
 
                           <div className="flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-2">
@@ -3660,6 +4124,17 @@ const AdminPage: React.FC = () => {
           categoryList={categoryList}
           onCreate={handleCreateArtwork}
           onUpdate={handleUpdateArtwork}
+        />
+
+        <BatchArtworkDialog
+          open={batchDialogOpen}
+          onOpenChange={setBatchDialogOpen}
+          mediaType={activeTab === 'video' ? 'video' : 'image'}
+          seriesList={seriesList}
+          categoryList={categoryList}
+          onUpload={(body, file) =>
+            handleCreateArtwork(body, file, null)
+          }
         />
 
         {/* Series dialog */}

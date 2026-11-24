@@ -40,17 +40,17 @@ export const getSeriesDetail = (id: string): Promise<Series> =>
   axiosForBackend.get(`${API_PREFIX}/series/${id}`).then((r) => r.data.data);
 
 export const createSeries = (body: CreateSeriesRequest): Promise<Series> =>
-  axiosForBackend.post(`${API_PREFIX}/series`, body).then((r) => r.data.data);
+  axiosForBackend.post(`${API_PREFIX}/admin/series`, body).then((r) => r.data.data);
 
 export const updateSeries = (
   id: string,
   body: UpdateSeriesRequest,
 ): Promise<Series> =>
-  axiosForBackend.patch(`${API_PREFIX}/series/${id}`, body).then((r) => r.data.data);
+  axiosForBackend.patch(`${API_PREFIX}/admin/series/${id}`, body).then((r) => r.data.data);
 
 export const deleteSeries = (id: string): Promise<{ id: string }> =>
   axiosForBackend
-    .delete(`${API_PREFIX}/series/${id}`)
+    .delete(`${API_PREFIX}/admin/series/${id}`)
     .then((r) => r.data.data);
 
 /* ---------- Category ---------- */
@@ -64,19 +64,19 @@ export const getCategoryDetail = (id: string): Promise<Category> =>
 export const createCategory = (
   body: CreateCategoryRequest,
 ): Promise<Category> =>
-  axiosForBackend.post(`${API_PREFIX}/categories`, body).then((r) => r.data.data);
+  axiosForBackend.post(`${API_PREFIX}/admin/categories`, body).then((r) => r.data.data);
 
 export const updateCategory = (
   id: string,
   body: UpdateCategoryRequest,
 ): Promise<Category> =>
   axiosForBackend
-    .patch(`${API_PREFIX}/categories/${id}`, body)
+    .patch(`${API_PREFIX}/admin/categories/${id}`, body)
     .then((r) => r.data.data);
 
 export const deleteCategory = (id: string): Promise<{ id: string }> =>
   axiosForBackend
-    .delete(`${API_PREFIX}/categories/${id}`)
+    .delete(`${API_PREFIX}/admin/categories/${id}`)
     .then((r) => r.data.data);
 
 /* ---------- Artwork ---------- */
@@ -115,19 +115,19 @@ export const getArtworkDetail = (id: string): Promise<Artwork> =>
   axiosForBackend.get(`${API_PREFIX}/artworks/${id}`).then((r) => r.data.data);
 
 export const createArtwork = (body: CreateArtworkRequest): Promise<Artwork> =>
-  axiosForBackend.post(`${API_PREFIX}/artworks`, body).then((r) => r.data.data);
+  axiosForBackend.post(`${API_PREFIX}/admin/artworks`, body).then((r) => r.data.data);
 
 export const updateArtwork = (
   id: string,
   body: UpdateArtworkRequest,
 ): Promise<Artwork> =>
   axiosForBackend
-    .patch(`${API_PREFIX}/artworks/${id}`, body)
+    .patch(`${API_PREFIX}/admin/artworks/${id}`, body)
     .then((r) => r.data.data);
 
 export const deleteArtwork = (id: string): Promise<{ id: string }> =>
   axiosForBackend
-    .delete(`${API_PREFIX}/artworks/${id}`)
+    .delete(`${API_PREFIX}/admin/artworks/${id}`)
     .then((r) => r.data.data);
 
 export const incrementArtworkView = (id: string): Promise<{ viewCount: number }> =>
@@ -156,7 +156,7 @@ export const updateSiteSettings = (
   body: UpdateSiteSettingsRequest,
 ): Promise<SiteSettings> =>
   axiosForBackend
-    .patch(`${API_PREFIX}/site-settings`, body)
+    .patch(`${API_PREFIX}/admin/site-settings`, body)
     .then((r) => r.data.data);
 
 /* ---------- Homepage Copy ---------- */
@@ -170,7 +170,7 @@ export const updateHomepageCopy = (
   body: UpdateHomepageCopyRequest,
 ): Promise<HomepageCopy> =>
   axiosForBackend
-    .patch(`${API_PREFIX}/homepage-copy`, body)
+    .patch(`${API_PREFIX}/admin/homepage-copy`, body)
     .then((r) => r.data.data);
 
 /* ---------- OSS Config ---------- */
@@ -259,20 +259,20 @@ export const getHeroSlides = (activeOnly = false): Promise<HeroSlide[]> =>
 
 export const createHeroSlide = (body: CreateHeroSlideRequest): Promise<HeroSlide> =>
   axiosForBackend
-    .post(`${API_PREFIX}/hero-slides`, body)
+    .post(`${API_PREFIX}/admin/hero-slides`, body)
     .then((r) => r.data.data);
 
 export const updateHeroSlide = (id: string, body: UpdateHeroSlideRequest): Promise<HeroSlide> =>
   axiosForBackend
-    .patch(`${API_PREFIX}/hero-slides/${id}`, body)
+    .patch(`${API_PREFIX}/admin/hero-slides/${id}`, body)
     .then((r) => r.data.data);
 
 export const reorderHeroSlides = (body: ReorderHeroSlidesRequest): Promise<HeroSlide[]> =>
   axiosForBackend
-    .post(`${API_PREFIX}/hero-slides/reorder`, body)
+    .post(`${API_PREFIX}/admin/hero-slides/reorder`, body)
     .then((r) => r.data.data);
 
 export const deleteHeroSlide = (id: string): Promise<{ id: string }> =>
   axiosForBackend
-    .delete(`${API_PREFIX}/hero-slides/${id}`)
+    .delete(`${API_PREFIX}/admin/hero-slides/${id}`)
     .then((r) => r.data.data);
