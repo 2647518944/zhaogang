@@ -58,9 +58,7 @@ async function publicApi(
   }
 
   if (pathname === '/api/series') {
-    return ok(await listSeries(env, mediaType), {
-      cacheSeconds: 60,
-    });
+    return ok(await listSeries(env, mediaType));
   }
 
   const seriesMatch = pathname.match(/^\/api\/series\/([^/]+)$/);
@@ -78,9 +76,7 @@ async function publicApi(
   }
 
   if (pathname === '/api/categories') {
-    return ok(await listCategories(env, mediaType), {
-      cacheSeconds: 60,
-    });
+    return ok(await listCategories(env, mediaType));
   }
 
   const categoryMatch = pathname.match(
@@ -133,7 +129,6 @@ async function publicApi(
           cursor,
           limit: positiveInt(searchParams.get('limit'), 20, 200),
         }),
-        { cacheSeconds: 30 },
       );
     } catch (error) {
       if (

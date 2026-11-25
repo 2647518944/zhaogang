@@ -1,5 +1,9 @@
 import React, { useMemo } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { portfolio } from '@client/src/api';
@@ -21,6 +25,8 @@ const PhotosPage: React.FC = () => {
   } = useQuery({
     queryKey: ['categories', 'image'],
     queryFn: () => portfolio.getCategoryList('image'),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const categories: Category[] = categoriesData?.items ?? [];
@@ -61,6 +67,9 @@ const PhotosPage: React.FC = () => {
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined as string | undefined,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
   });
 
   const allArtworks: Artwork[] = data?.pages.flatMap((page) => page.items) ?? [];
@@ -108,7 +117,7 @@ const PhotosPage: React.FC = () => {
         <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
           图片作品
         </p>
-        <h1 className="text-balance font-display text-4xl leading-[1.08] tracking-tight text-foreground sm:text-5xl md:text-7xl">
+        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
           {selectedCategory ? selectedCategory.nameZh : '全部作品'}
         </h1>
         {selectedCategory?.description ? (

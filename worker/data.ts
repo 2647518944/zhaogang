@@ -544,7 +544,7 @@ export async function getHomepageCopy(env: Env): Promise<HomepageCopy> {
 
   for (const [key, fallback] of Object.entries(DEFAULT_HOMEPAGE_COPY)) {
     const value = map.get(camelToSnake(key));
-    copy[key] = value !== undefined && value !== '' ? value : fallback;
+    copy[key] = value !== undefined ? value : fallback;
   }
   return copy as unknown as HomepageCopy;
 }

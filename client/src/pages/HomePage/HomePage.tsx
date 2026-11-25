@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useSpring, useTransform, useInView, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Mail, Maximize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, Maximize2, Play, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatDuration } from '@client/src/utils/media-metadata';
@@ -15,6 +16,7 @@ import type { LightboxImage } from '@client/src/components/ImageLightbox';
 import { cn } from '@client/src/lib/utils';
 import { getFeaturedSeries, getCategoryList, getFeaturedVideos, getFeaturedImages, incrementArtworkView, getHomepageCopy, getSiteSettings, getSeriesList, getHeroSlides } from '@client/src/api/portfolio';
 import { useSiteStats } from '@client/src/hooks/useSiteStats';
+import { buildJourneyEntries } from '@client/src/utils/journey';
 import type { Artwork, Series, Category, HomepageCopy, HeroSlide } from '@shared/api.interface';
 
 const HERO_IMAGE_URL = '/images/hero-noir.svg';
@@ -101,41 +103,6 @@ const useHomepageCopy = (): HomepageCopy => {
   return data || DEFAULT_HOMEPAGE_COPY;
 };
 
-const HONORS_DEFAULT = [
-  'Hasselblad Masters Finalist 2023',
-  'Sony World Photography Awards Winner',
-  'National Geographic Contributor',
-];
-
-interface JourneyEntry {
-  year: number;
-  text: string;
-  category: string;
-}
-
-function buildJourneyEntries(copy: HomepageCopy): JourneyEntry[] {
-  const sources = [
-    { category: '经历', value: copy.resumeExperience },
-    { category: '荣誉', value: copy.resumeAwards },
-    { category: '展览', value: copy.resumeExhibitions },
-  ];
-  const entries: JourneyEntry[] = [];
-
-  for (const source of sources) {
-    for (const line of source.value.split('\n')) {
-      const match = line.trim().match(/^(\d{4})\s*[-—]\s*(.+)$/);
-      if (!match) continue;
-      entries.push({
-        year: Number(match[1]),
-        text: match[2].trim(),
-        category: source.category,
-      });
-    }
-  }
-
-  return entries.sort((a, b) => a.year - b.year);
-}
-
 /* ---------- shared variants ---------- */
 
 const fadeInUp = {
@@ -162,24 +129,26 @@ const SectionTitle: React.FC<{
       align === 'center' && 'text-center',
     )}
   >
-    <div
-      className={cn(
-        'flex items-center gap-3',
-        align === 'center' && 'justify-center',
-      )}
-    >
-      <span className="h-px w-8 bg-gradient-to-r from-transparent to-primary/50 md:w-12" />
-      <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
-      <span className="text-[11px] font-medium tracking-[0.34em] text-muted-foreground md:text-xs">
-        {eyebrow}
-      </span>
-      <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
-      <span className="h-px w-8 bg-gradient-to-l from-transparent to-primary/50 md:w-12" />
-    </div>
-    {title && (
-      <h2 className="mt-4 text-balance font-display text-3xl font-light text-foreground sm:text-4xl md:text-6xl">
+    {eyebrow.trim() && (
+      <div
+        className={cn(
+          'flex items-center gap-3',
+          align === 'center' && 'justify-center',
+        )}
+      >
+        <span className="h-px w-8 bg-gradient-to-r from-transparent to-primary/50 md:w-12" />
+        <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
+        <span className="text-[11px] font-medium tracking-[0.34em] text-muted-foreground md:text-xs">
+          {eyebrow}
+        </span>
+        <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
+        <span className="h-px w-8 bg-gradient-to-l from-transparent to-primary/50 md:w-12" />
+      </div>
+    )}
+    {title?.trim() && (
+      <h2 className="mt-4 text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
         {title}
-        {subTitle && (
+        {subTitle?.trim() && (
           <span className="ml-3 text-base font-normal text-muted-foreground md:text-lg">
             {subTitle}
           </span>
@@ -218,7 +187,7 @@ const AnimatedNumber: React.FC<{ value: number }> = ({ value }) => {
   return (
     <div
       ref={ref}
-      className="font-display text-6xl font-light tracking-[0.04em] text-foreground [font-variant-numeric:tabular-nums] md:text-8xl"
+      className="font-display text-5xl font-light tracking-[0.04em] text-foreground [font-variant-numeric:tabular-nums] md:text-7xl"
     >
       <motion.span>{display}</motion.span>
     </div>
@@ -691,7 +660,7 @@ const FullscreenImageSection: React.FC = () => {
           <p className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
             {copy.imageWorksEyebrow}
           </p>
-          <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground/80 sm:text-4xl md:text-6xl">
+          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground/80 sm:text-3xl md:text-5xl">
             「{copy.imageWorksTitle}」
           </h2>
         </div>
@@ -711,7 +680,7 @@ const FullscreenImageSection: React.FC = () => {
           <p className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
             {copy.imageWorksEyebrow}
           </p>
-          <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
+          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
             「{copy.imageWorksTitle}」
           </h2>
           <p className="mt-4 text-base text-muted-foreground md:text-lg">
@@ -755,7 +724,7 @@ const FullscreenImageSection: React.FC = () => {
         <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
           {copy.imageWorksEyebrow}
         </span>
-        <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
+        <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
           「{copy.imageWorksTitle}」
         </h2>
         <p className="mt-4 text-base text-muted-foreground md:text-lg">
@@ -834,6 +803,586 @@ const FullscreenImageSection: React.FC = () => {
   );
 };
 
+/* ---------- Video-first Hero + Image Coverflow ---------- */
+
+type ShowcaseImage = {
+  id: string;
+  src: string;
+  title: string;
+  subtitle?: string;
+  artwork?: Artwork;
+  isPlaceholder?: boolean;
+};
+
+const PREVIEW_IMAGE_SLIDES: ShowcaseImage[] = [
+  {
+    id: 'preview-cinematic',
+    src: '/images/hero-cinematic.svg',
+    title: '山雾晨曦',
+    subtitle: '示例影像 · 上传作品后自动替换',
+    isPlaceholder: true,
+  },
+  {
+    id: 'preview-noir',
+    src: '/images/hero-noir.svg',
+    title: '静默山脊',
+    subtitle: '示例影像 · 上传作品后自动替换',
+    isPlaceholder: true,
+  },
+  {
+    id: 'preview-portrait',
+    src: '/images/artist-default.svg',
+    title: '光影肖像',
+    subtitle: '示例影像 · 上传作品后自动替换',
+    isPlaceholder: true,
+  },
+];
+
+type ShowcaseVideo = {
+  id: string;
+  src: string;
+  poster?: string;
+  title: string;
+  subtitle?: string;
+};
+
+const VideoPreviewModal: React.FC<{
+  video: ShowcaseVideo | null;
+  onClose: () => void;
+}> = ({ video, onClose }) => {
+  useEffect(() => {
+    if (!video) return;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose, video]);
+
+  return createPortal(
+    <AnimatePresence>
+      {video && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.28, ease: 'easeOut' }}
+          className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden bg-background/96 p-4 md:p-10"
+          onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`播放视频：${video.title}`}
+          data-native-cursor="true"
+        >
+          <div
+            className="pointer-events-none absolute inset-[-5rem] scale-110 bg-cover bg-center opacity-20 blur-3xl"
+            style={{
+              backgroundImage: `url("${video.poster || HERO_IMAGE_URL}")`,
+            }}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-background/75" />
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-foreground/15 bg-background/60 text-foreground/80 backdrop-blur-md transition-colors hover:border-primary/60 hover:text-primary md:right-8 md:top-8"
+            aria-label="关闭视频"
+          >
+            <X size={22} strokeWidth={1.5} />
+          </button>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 w-full max-w-[92rem]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <video
+              key={video.id}
+              src={video.src}
+              poster={video.poster}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              className="max-h-[82vh] w-full bg-black object-contain"
+            />
+            <div className="mt-4 flex items-end justify-between gap-5">
+              <div>
+                <p className="font-display text-xl font-light text-foreground md:text-2xl">
+                  {video.title}
+                </p>
+                {video.subtitle && (
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    {video.subtitle}
+                  </p>
+                )}
+              </div>
+              <span className="hidden font-mono text-[9px] uppercase tracking-[0.28em] text-foreground/35 md:block">
+                Cinematic Film
+              </span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+};
+
+const VideoHeroSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const [playerOpen, setPlayerOpen] = useState(false);
+  const { data: heroSlides = [] } = useQuery<HeroSlide[]>({
+    queryKey: ['hero-slides', 'active'],
+    queryFn: () => getHeroSlides(true),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+  const { data: featuredVideos = [] } = useQuery<Artwork[]>({
+    queryKey: ['portfolio', 'featured-videos'],
+    queryFn: () => getFeaturedVideos(6),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const videos: ShowcaseVideo[] = [
+    ...heroSlides
+      .filter((slide) => slide.mediaType === 'video')
+      .map((slide) => ({
+        id: slide.id,
+        src: slide.mediaUrl,
+        poster: slide.thumbnailUrl,
+        title: slide.title,
+        subtitle: slide.subtitle,
+      })),
+    ...featuredVideos.map((video) => ({
+      id: video.id,
+      src: video.imageUrl,
+      poster: undefined,
+      title: video.title,
+      subtitle: video.location || undefined,
+    })),
+  ];
+  const activeVideo = videos[0];
+
+  const scrollToImages = () => {
+    document
+      .getElementById('image-works')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <section
+      id="video-works"
+      className="video-hero-stage relative isolate -mt-20 flex min-h-[calc(100svh-4rem)] items-end overflow-hidden"
+    >
+      <div
+        className={cn(
+          'absolute inset-0',
+          activeVideo && 'cursor-pointer',
+        )}
+        onClick={() => activeVideo && setPlayerOpen(true)}
+        role={activeVideo ? 'button' : undefined}
+        tabIndex={activeVideo ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (
+            activeVideo &&
+            (event.key === 'Enter' || event.key === ' ')
+          ) {
+            event.preventDefault();
+            setPlayerOpen(true);
+          }
+        }}
+        aria-label={activeVideo ? '播放首页视频' : undefined}
+      >
+        {activeVideo ? (
+          <video
+            key={activeVideo.id}
+            src={activeVideo.src}
+            poster={activeVideo.poster || HERO_IMAGE_URL}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="h-full w-full scale-[1.015] object-cover"
+          />
+        ) : (
+          <Image
+            src="/images/hero-cinematic.svg"
+            alt="视频作品封面"
+            fill
+            priority
+            className="scale-[1.015] object-cover"
+          />
+        )}
+      </div>
+
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/26 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background/55 via-transparent to-background/10" />
+      <div className="video-hero-frame" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-[110rem] px-6 pb-14 pt-32 md:px-12 md:pb-20 md:pt-40">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-4xl"
+        >
+          <div className="mb-6 flex items-center gap-4">
+            <span className="h-px w-12 bg-primary" />
+            <span className="font-mono text-[9px] uppercase tracking-[0.4em] text-primary/80 md:text-[10px]">
+              Cinematic Stories
+            </span>
+          </div>
+          {copy.heroSlogan?.trim() && (
+            <h1 className="max-w-3xl text-balance font-display text-3xl font-light leading-[1.15] tracking-[0.04em] text-foreground sm:text-4xl md:text-5xl lg:text-6xl">
+              {copy.heroSlogan}
+            </h1>
+          )}
+          <p className="mt-5 max-w-xl text-sm leading-7 text-foreground/65 md:text-base">
+            {activeVideo?.subtitle ||
+              '让影像在时间里流动，让每一次按下快门都有回声。'}
+          </p>
+
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            {activeVideo ? (
+              <button
+                type="button"
+                onClick={() => setPlayerOpen(true)}
+                className="group inline-flex min-h-11 items-center gap-3 rounded-full border border-foreground/20 bg-background/30 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/85 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary"
+              >
+                <Play size={14} strokeWidth={1.5} />
+                播放视频
+              </button>
+            ) : (
+              <UniversalLink
+                to="/works/videos"
+                className="group inline-flex min-h-11 items-center gap-3 rounded-full border border-foreground/20 bg-background/30 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/85 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary"
+              >
+                浏览视频
+              </UniversalLink>
+            )}
+            <button
+              type="button"
+              onClick={scrollToImages}
+              className="inline-flex min-h-11 items-center gap-3 px-3 text-[10px] font-medium tracking-[0.2em] text-foreground/50 transition-colors hover:text-primary"
+            >
+              浏览图片
+            </button>
+          </div>
+        </motion.div>
+      </div>
+
+      <div className="absolute bottom-8 right-6 z-10 hidden items-center gap-4 font-mono text-[8px] uppercase tracking-[0.3em] text-foreground/35 md:flex md:right-12">
+        <span>Film 01</span>
+        <span className="h-px w-14 bg-foreground/20" />
+        <span>Scroll to explore</span>
+      </div>
+
+      <VideoPreviewModal
+        video={playerOpen && activeVideo ? activeVideo : null}
+        onClose={() => setPlayerOpen(false)}
+      />
+    </section>
+  );
+};
+
+const ImageShowcaseSection: React.FC = () => {
+  const copy = useHomepageCopy();
+  const reducedMotion = useReducedMotion();
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const { data: heroSlides = [], isLoading: heroSlidesLoading } = useQuery<HeroSlide[]>({
+    queryKey: ['hero-slides', 'active'],
+    queryFn: () => getHeroSlides(true),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+  const { data: featuredImages = [], isLoading: featuredImagesLoading } = useQuery<Artwork[]>({
+    queryKey: ['portfolio', 'featured-images-coverflow'],
+    queryFn: () => getFeaturedImages(12),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const heroImages: ShowcaseImage[] = heroSlides
+    .filter((slide) => slide.mediaType === 'image')
+    .map((slide) => ({
+      id: slide.id,
+      src: slide.mediaUrl,
+      title: slide.title || '无题',
+      subtitle: slide.subtitle,
+    }));
+  const featuredImageSlides: ShowcaseImage[] = featuredImages.map((artwork) => ({
+    id: artwork.id,
+    src: artwork.imageUrl,
+    title: artwork.title,
+    subtitle: artwork.location || artwork.description,
+    artwork,
+  }));
+  const seenSources = new Set<string>();
+  const realImages = [...heroImages, ...featuredImageSlides].filter((item) => {
+    if (seenSources.has(item.src)) return false;
+    seenSources.add(item.src);
+    return true;
+  });
+  const items = realImages.length > 0 ? realImages : PREVIEW_IMAGE_SLIDES;
+  const isLoading = heroSlidesLoading || featuredImagesLoading;
+
+  useEffect(() => {
+    setActiveIndex((current) => Math.min(current, Math.max(items.length - 1, 0)));
+  }, [items.length]);
+
+  const goTo = useCallback(
+    (nextIndex: number) => {
+      if (items.length === 0) return;
+      setActiveIndex((nextIndex + items.length) % items.length);
+    },
+    [items.length],
+  );
+  const goPrev = () => goTo(activeIndex - 1);
+  const goNext = () => goTo(activeIndex + 1);
+
+  const current = items[activeIndex];
+  const previous = items[(activeIndex - 1 + items.length) % items.length];
+  const next = items[(activeIndex + 1) % items.length];
+  const previousFar = items[(activeIndex - 2 + items.length) % items.length];
+  const nextFar = items[(activeIndex + 2) % items.length];
+  const lightboxImages: LightboxImage[] = items.map((item) => ({
+    src: item.src,
+    alt: item.title,
+    caption: item.subtitle,
+    artwork: item.artwork,
+  }));
+
+  const openCurrent = () => {
+    if (!current) return;
+    setLightboxIndex(activeIndex);
+    if (current.artwork) {
+      incrementArtworkView(current.artwork.id).catch(() => {});
+    }
+  };
+
+  const motionTransition = reducedMotion
+    ? { duration: 0 }
+    : { duration: 0.58, ease: [0.22, 1, 0.36, 1] as const };
+
+  return (
+    <section
+      id="image-works"
+      className="image-showcase-stage relative overflow-hidden py-9 md:py-12"
+    >
+      <div className="mx-auto flex max-w-[110rem] flex-col items-center gap-4 px-6 text-center md:px-12">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: '-80px' }}
+          transition={motionTransition}
+        >
+          {copy.imageWorksEyebrow?.trim() && (
+            <p className="font-mono text-[9px] uppercase tracking-[0.36em] text-primary/70 md:text-[10px]">
+              {copy.imageWorksEyebrow}
+            </p>
+          )}
+          {copy.imageWorksTitle?.trim() && (
+            <h2 className="mt-3 font-display text-2xl font-light tracking-[0.04em] text-foreground md:text-3xl">
+              {copy.imageWorksTitle}
+            </h2>
+          )}
+        </motion.div>
+        <UniversalLink
+          to="/works/photos"
+          className="group inline-flex w-fit items-center gap-3 text-[10px] font-medium tracking-[0.2em] text-foreground/55 transition-colors hover:text-primary"
+        >
+          查看全部图片
+          <span className="transition-transform duration-300 group-hover:translate-x-1">
+            →
+          </span>
+        </UniversalLink>
+      </div>
+
+      <div className="relative mx-auto mt-6 h-[clamp(11rem,22vw,18rem)] w-full max-w-[110rem] md:mt-8">
+        {items.length > 1 && previousFar && (
+          <motion.button
+            key={`previous-far-${previousFar.id}`}
+            type="button"
+            initial={{ opacity: 0, x: reducedMotion ? 0 : -28 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={motionTransition}
+            onClick={() => goTo(activeIndex - 2)}
+            aria-label={`查看更早图片：${previousFar.title}`}
+            className="group absolute -left-[15%] top-[23%] z-[8] h-[55%] w-[27%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.10] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:left-[7%] md:w-[13%] md:opacity-[0.16]"
+          >
+            <Image
+              src={previousFar.src}
+              alt=""
+              fill
+              sizes="16vw"
+              className="object-cover"
+            />
+            <span className="absolute inset-0 bg-background/50" />
+          </motion.button>
+        )}
+
+        {items.length > 1 && previous && (
+          <motion.button
+            key={`previous-${previous.id}`}
+            type="button"
+            initial={{ opacity: 0, x: reducedMotion ? 0 : -18 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={motionTransition}
+            onClick={() => goTo(activeIndex - 1)}
+            aria-label={`查看上一张：${previous.title}`}
+            className="group absolute -left-[5%] top-[12%] z-10 h-[76%] w-[31%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-20 transition-opacity duration-500 hover:opacity-50 md:left-[17.5%] md:w-[18%] md:opacity-35"
+          >
+            <Image
+              src={previous.src}
+              alt=""
+              fill
+              sizes="18vw"
+              className="object-cover transition-transform duration-700 group-hover:scale-[1.025]"
+            />
+            <span className="absolute inset-0 bg-background/35" />
+          </motion.button>
+        )}
+
+        {current && (
+          <motion.button
+            key={`current-${current.id}`}
+            type="button"
+            initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.975 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={motionTransition}
+            onClick={openCurrent}
+            aria-label={`查看图片信息：${current.title}`}
+            className={cn(
+              'group absolute left-1/2 top-0 z-20 h-full w-[68%] -translate-x-1/2 cursor-zoom-in overflow-hidden border border-foreground/15 bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
+            )}
+          >
+            <Image
+              src={current.src}
+              alt={current.title}
+              fill
+              priority
+              sizes="(max-width: 768px) 68vw, 38vw"
+              className="object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.018]"
+            />
+            <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-background/5" />
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 text-left md:p-5">
+              <span>
+                <span className="block h-px w-8 bg-primary/80" />
+                <span className="mt-2 block font-display text-lg font-light text-foreground md:text-2xl">
+                  {current.title}
+                </span>
+                {current.subtitle && (
+                  <span className="mt-1 block max-w-md text-[10px] leading-4 text-foreground/60 md:text-xs">
+                    {current.subtitle}
+                  </span>
+                )}
+              </span>
+              <span className="hidden shrink-0 font-mono text-[9px] tracking-[0.24em] text-foreground/45 sm:block">
+                {String(activeIndex + 1).padStart(2, '0')} /{' '}
+                {String(items.length).padStart(2, '0')}
+              </span>
+            </span>
+          </motion.button>
+        )}
+
+        {items.length > 1 && next && (
+          <motion.button
+            key={`next-${next.id}`}
+            type="button"
+            initial={{ opacity: 0, x: reducedMotion ? 0 : 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={motionTransition}
+            onClick={() => goTo(activeIndex + 1)}
+            aria-label={`查看下一张：${next.title}`}
+            className="group absolute -right-[5%] top-[12%] z-10 h-[76%] w-[31%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-20 transition-opacity duration-500 hover:opacity-50 md:right-[17.5%] md:w-[18%] md:opacity-35"
+          >
+            <Image
+              src={next.src}
+              alt=""
+              fill
+              sizes="18vw"
+              className="object-cover transition-transform duration-700 group-hover:scale-[1.025]"
+            />
+            <span className="absolute inset-0 bg-background/35" />
+          </motion.button>
+        )}
+
+        {items.length > 1 && nextFar && (
+          <motion.button
+            key={`next-far-${nextFar.id}`}
+            type="button"
+            initial={{ opacity: 0, x: reducedMotion ? 0 : 28 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={motionTransition}
+            onClick={() => goTo(activeIndex + 2)}
+            aria-label={`查看更后图片：${nextFar.title}`}
+            className="group absolute -right-[15%] top-[23%] z-[8] h-[55%] w-[27%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.10] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:right-[7%] md:w-[13%] md:opacity-[0.16]"
+          >
+            <Image
+              src={nextFar.src}
+              alt=""
+              fill
+              sizes="16vw"
+              className="object-cover"
+            />
+            <span className="absolute inset-0 bg-background/50" />
+          </motion.button>
+        )}
+
+        {items.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="上一张图片"
+              className="absolute left-1 top-1/2 z-40 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-foreground/20 bg-background/65 text-foreground/70 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary md:left-[21%] md:h-10 md:w-10"
+            >
+              <ChevronLeft size={18} strokeWidth={1.4} />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="下一张图片"
+              className="absolute right-1 top-1/2 z-40 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-foreground/20 bg-background/65 text-foreground/70 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary md:right-[21%] md:h-10 md:w-10"
+            >
+              <ChevronRight size={18} strokeWidth={1.4} />
+            </button>
+          </>
+        )}
+      </div>
+
+      <p className="mx-auto mt-3 max-w-[110rem] px-6 text-center font-mono text-[8px] uppercase tracking-[0.3em] text-foreground/30 md:px-12">
+        {isLoading ? 'Loading selected photography' : 'Use the arrows to explore'}
+      </p>
+
+      <ImageLightbox
+        images={lightboxImages}
+        index={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onIndexChange={(index) => setLightboxIndex(index)}
+      />
+    </section>
+  );
+};
+
 /* ---------- Selected Series ---------- */
 
 const SelectedSeriesSection: React.FC = () => {
@@ -862,15 +1411,21 @@ const SelectedSeriesSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-          {copy.imageSeriesEyebrow}
-        </span>
-        <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
-          「{copy.imageSeriesTitle}」
-        </h2>
-        <p className="mt-4 text-base text-muted-foreground md:text-lg">
-          {copy.imageSeriesSubtitle}
-        </p>
+        {copy.imageSeriesEyebrow?.trim() && (
+          <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+            {copy.imageSeriesEyebrow}
+          </span>
+        )}
+        {copy.imageSeriesTitle?.trim() && (
+          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+            「{copy.imageSeriesTitle}」
+          </h2>
+        )}
+        {copy.imageSeriesSubtitle?.trim() && (
+          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+            {copy.imageSeriesSubtitle}
+          </p>
+        )}
       </motion.div>
 
       {isLoading && <SeriesSkeleton />}
@@ -1288,15 +1843,21 @@ const VideoSeriesSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-          {copy.videoSeriesEyebrow}
-        </span>
-        <h2 className="mt-4 text-balance font-display text-3xl font-light italic text-foreground sm:text-4xl md:text-6xl">
-          「{copy.videoSeriesTitle}」
-        </h2>
-        <p className="mt-4 text-base text-muted-foreground md:text-lg">
-          {copy.videoSeriesSubtitle}
-        </p>
+        {copy.videoSeriesEyebrow?.trim() && (
+          <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
+            {copy.videoSeriesEyebrow}
+          </span>
+        )}
+        {copy.videoSeriesTitle?.trim() && (
+          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+            「{copy.videoSeriesTitle}」
+          </h2>
+        )}
+        {copy.videoSeriesSubtitle?.trim() && (
+          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+            {copy.videoSeriesSubtitle}
+          </p>
+        )}
       </motion.div>
 
       {isLoading && <SeriesSkeleton />}
@@ -1567,7 +2128,7 @@ const StatsSection: React.FC = () => {
   ];
 
   return (
-    <section className="stats-stage py-24 md:py-32">
+    <section className="stats-stage py-[3.6rem] md:py-[4.8rem]">
       <div className="mx-auto max-w-7xl px-6 md:px-12">
         <motion.div
           initial="hidden"
@@ -1575,17 +2136,19 @@ const StatsSection: React.FC = () => {
           viewport={viewConfig}
           variants={fadeInUp}
           transition={{ duration: 0.7, ease: 'easeOut' }}
-          className="mb-16 text-center md:mb-20"
+          className="mb-[2.4rem] text-center md:mb-[3rem]"
         >
-          <span className="text-xs font-medium tracking-[0.25em] text-muted-foreground md:text-sm">
-            {copy.statsEyebrow}
-          </span>
+          {copy.statsEyebrow?.trim() && (
+            <span className="text-xs font-medium tracking-[0.25em] text-muted-foreground md:text-sm">
+              {copy.statsEyebrow}
+            </span>
+          )}
         </motion.div>
 
         <div className="grid grid-cols-2 gap-10 md:grid-cols-4 md:gap-8">
           {stats.map((stat, index: number) => (
             <motion.div
-              key={stat.label}
+              key={stat.label || index}
               initial="hidden"
               whileInView="visible"
               viewport={viewConfig}
@@ -1598,9 +2161,11 @@ const StatsSection: React.FC = () => {
               className="text-center"
             >
               <AnimatedNumber value={stat.value} />
-              <p className="mt-3 text-xs font-medium tracking-[0.2em] text-muted-foreground md:text-sm">
-                {stat.label}
-              </p>
+              {stat.label?.trim() && (
+                <p className="mt-3 text-xs font-medium tracking-[0.2em] text-muted-foreground md:text-sm">
+                  {stat.label}
+                </p>
+              )}
             </motion.div>
           ))}
         </div>
@@ -1631,7 +2196,7 @@ const JourneySection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-14 md:mb-20"
         >
-          <div className="ornament-divider mb-6">
+          <div className="ornament-divider mx-auto mb-6">
             <span />
             <i />
             <span />
@@ -1639,7 +2204,7 @@ const JourneySection: React.FC = () => {
           <p className="text-center font-mono text-[9px] uppercase tracking-[0.4em] text-primary/65">
             Journey Through Time
           </p>
-          <h2 className="mt-4 text-center font-display text-4xl font-light md:text-6xl">
+          <h2 className="mt-4 text-center font-display text-3xl font-light md:text-5xl">
             时间历程
           </h2>
         </motion.div>
@@ -1647,7 +2212,7 @@ const JourneySection: React.FC = () => {
 
       <div className="overflow-x-auto pb-4">
         <div
-          className="relative mx-auto grid min-w-[980px] max-w-[1500px] grid-cols-[repeat(auto-fit,minmax(140px,1fr))] px-12"
+          className="relative mx-auto grid min-w-[980px] max-w-[1500px] px-12"
           style={{
             gridTemplateColumns: `repeat(${entries.length}, minmax(130px, 1fr))`,
           }}
@@ -1664,7 +2229,7 @@ const JourneySection: React.FC = () => {
                 delay: index * 0.06,
                 ease: 'easeOut',
               }}
-              className="relative min-h-[300px] border-r border-border/35 px-5 last:border-r-0"
+              className="relative min-h-[300px] origin-top border-r border-border/35 px-5 transition-[transform,background-color] duration-300 ease-out last:border-r-0 hover:z-10 hover:scale-[1.025] hover:bg-foreground/[0.025] will-change-transform"
             >
               <div className="mb-9 flex items-center justify-between">
                 <span className="font-display text-3xl font-light text-primary/80 md:text-4xl">
@@ -1705,7 +2270,7 @@ const MapSection: React.FC = () => {
           <span className="text-xs font-medium tracking-[0.25em] text-primary/70 md:text-sm">
             TRAVEL FOOTPRINT
           </span>
-          <h2 className="mt-4 font-display text-3xl font-medium leading-tight md:text-5xl">
+          <h2 className="mt-4 font-display text-2xl font-medium leading-tight md:text-4xl">
             光影足迹
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[color:var(--text)] opacity-60 md:text-base">
@@ -1762,20 +2327,26 @@ const CTASection: React.FC = () => {
             <i />
             <span />
           </div>
-          <h2 className="text-balance font-display text-3xl font-light leading-tight text-foreground md:text-5xl">
-            {copy.ctaTitle}
-          </h2>
+          {copy.ctaTitle?.trim() && (
+            <h2 className="text-balance font-display text-2xl font-light leading-tight text-foreground md:text-4xl">
+              {copy.ctaTitle}
+            </h2>
+          )}
 
-          <p className="mt-6 font-display text-lg italic text-muted-foreground md:text-xl">
-            {copy.ctaSubtitle}
-          </p>
+          {copy.ctaSubtitle?.trim() && (
+            <p className="mt-6 font-display text-lg italic text-muted-foreground md:text-xl">
+              {copy.ctaSubtitle}
+            </p>
+          )}
 
-          <UniversalLink
-            to="/cooperation"
-            className="mt-10 inline-block font-display text-2xl text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline md:text-3xl"
-          >
-            {copy.ctaButtonText}
-          </UniversalLink>
+          {copy.ctaButtonText?.trim() && (
+            <UniversalLink
+              to="/cooperation"
+              className="mt-10 inline-block font-display text-xl text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline md:text-2xl"
+            >
+              {copy.ctaButtonText}
+            </UniversalLink>
+          )}
 
           <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
             {socialLinks.map(({ key, label }) => {
@@ -1793,16 +2364,6 @@ const CTASection: React.FC = () => {
                 </UniversalLink>
               );
             })}
-            {settings?.email && (
-              <UniversalLink
-                to={`mailto:${settings.email}`}
-                className="flex items-center gap-2 text-xs font-medium tracking-[0.2em] text-foreground/60 transition-colors hover:text-primary"
-                aria-label="Email"
-              >
-                <Mail size={16} strokeWidth={1.5} />
-                Email
-              </UniversalLink>
-            )}
           </div>
         </motion.div>
       </div>
@@ -1973,9 +2534,9 @@ const HomePage: React.FC = () => {
         }}
         className="origin-center will-change-[transform,opacity,filter]"
       >
-        <HeroSection />
+        <VideoHeroSection />
+        <ImageShowcaseSection />
 
-        <FullscreenImageSection />
         <SelectedSeriesSection />
         <MoreImageSeriesSection />
 

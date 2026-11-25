@@ -130,12 +130,14 @@ const AboutPage: React.FC = () => {
         <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
           关于
         </p>
-        <h1 className="text-balance font-display text-4xl leading-[1.08] tracking-tight text-foreground sm:text-5xl md:text-7xl">
+        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
           {copy.profileStageName || copy.profileName || '个人档案'}
         </h1>
-        <p className="mt-4 text-base text-muted-foreground md:text-lg">
-          {copy.aboutTitle}
-        </p>
+        {copy.aboutTitle.trim() && (
+          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+            {copy.aboutTitle}
+          </p>
+        )}
       </header>
 
       <section className="grid gap-12 md:grid-cols-5 md:gap-16">
@@ -204,23 +206,25 @@ const AboutPage: React.FC = () => {
 
         <div className="md:col-span-3">
           <div className="mb-12">
-            <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
-              {copy.aboutEyebrow}
-            </p>
-            <h2 className="mt-4 text-balance font-display text-3xl font-light text-foreground sm:text-4xl md:text-5xl">
-              {copy.aboutTitle}
-            </h2>
-          </div>
-
-          <div className="space-y-5 text-base leading-relaxed text-foreground/80 md:text-lg">
-            {aboutParagraphs.length > 0 ? (
-              aboutParagraphs.map((para: string, i: number) => (
-                <p key={i}>{para}</p>
-              ))
-            ) : (
-              <p className="text-muted-foreground">暂无介绍</p>
+            {copy.aboutEyebrow.trim() && (
+              <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
+                {copy.aboutEyebrow}
+              </p>
+            )}
+            {copy.aboutTitle.trim() && (
+              <h2 className="mt-4 text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-4xl">
+                {copy.aboutTitle}
+              </h2>
             )}
           </div>
+
+          {aboutParagraphs.length > 0 && (
+            <div className="space-y-5 text-base leading-relaxed text-foreground/80 md:text-lg">
+              {aboutParagraphs.map((para: string, i: number) => (
+                <p key={i}>{para}</p>
+              ))}
+            </div>
+          )}
 
           {copy.aboutQuote && (
             <blockquote className="mt-10 border-l-2 border-primary pl-6">
@@ -237,12 +241,16 @@ const AboutPage: React.FC = () => {
 
           {copy.bioBody && (
             <div className="mt-16">
-              <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
-                {copy.bioEyebrow}
-              </p>
-              <h3 className="mt-4 font-display text-2xl text-foreground md:text-3xl">
-                {copy.bioTitle || copy.aboutTitle}
-              </h3>
+              {copy.bioEyebrow.trim() && (
+                <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
+                  {copy.bioEyebrow}
+                </p>
+              )}
+              {copy.bioTitle.trim() && (
+                <h3 className="mt-4 font-display text-2xl text-foreground md:text-3xl">
+                  {copy.bioTitle}
+                </h3>
+              )}
               <div className="mt-6 space-y-4 text-base leading-relaxed text-foreground/80">
                 {copy.bioBody.split('\n').filter(Boolean).map((para: string, i: number) => (
                   <p key={i}>{para}</p>
@@ -275,7 +283,7 @@ const AboutPage: React.FC = () => {
             <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
               履历与荣誉
             </p>
-            <h2 className="mt-4 text-balance font-display text-3xl font-light text-foreground sm:text-4xl md:text-5xl">
+            <h2 className="mt-4 text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-4xl">
               光影之路
             </h2>
           </div>

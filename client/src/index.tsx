@@ -9,6 +9,7 @@ import {
 
 import RoutesComponent from './app.tsx';
 import { useShutterSound } from '@client/src/hooks/useShutterSound';
+import { subscribePortfolioUpdates } from '@client/src/lib/portfolio-sync';
 import '@fontsource-variable/cormorant-garamond';
 import '@fontsource-variable/cormorant-garamond/wght-italic.css';
 import '@fontsource-variable/inter';
@@ -54,6 +55,31 @@ function ErrorFallback({
 
 const MainApp = () => {
   useShutterSound();
+
+  React.useEffect(
+    () =>
+      subscribePortfolioUpdates(() => {
+        const queryKeys = [
+          ['artworks'],
+          ['categories'],
+          ['series'],
+          ['portfolio'],
+          ['category-list'],
+          ['series-list'],
+          ['hero-slides'],
+          ['homepage-copy'],
+          ['site-settings'],
+          ['stats'],
+        ];
+        queryKeys.forEach((queryKey) => {
+          void queryClient.invalidateQueries({
+            queryKey,
+            refetchType: 'active',
+          });
+        });
+      }),
+    [],
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -72,7 +72,7 @@ const ShutterLogo: React.FC<ShutterLogoProps> = ({ className, size = 32 }) => {
       </g>
       <style>{`
         .shutter-logo {
-          color: hsl(42, 71%, 57%);
+          color: var(--gold);
           overflow: visible;
         }
         .shutter-logo__rotate {

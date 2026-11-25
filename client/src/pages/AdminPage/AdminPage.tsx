@@ -4,7 +4,7 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   useMutation,
   useQuery,
@@ -28,10 +28,12 @@ import {
   ChevronUp,
   User as UserIcon,
   Handshake,
+  History,
   Play,
   LogOut,
   Files,
   CheckCircle2,
+  Search,
 } from 'lucide-react';
 
 import type { MediaMetadata } from '@client/src/utils/media-metadata';
@@ -187,30 +189,6 @@ function useUploadFile() {
 
   return { uploadFile };
 }
-
-/* ---------- Tab Panel with motion ---------- */
-
-interface TabPanelProps {
-  active: boolean;
-  value: string;
-  children: React.ReactNode;
-}
-
-const TabPanel: React.FC<TabPanelProps> = ({ active, value, children }) => {
-  if (!active) return null;
-  return (
-    <motion.div
-      key={value}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="mt-6"
-    >
-      {children}
-    </motion.div>
-  );
-};
 
 /* ---------- Site Settings Panel ---------- */
 
@@ -459,6 +437,79 @@ type CopySection = {
   fields: CopyField[];
 };
 
+type TimelineCategory = '经历' | '荣誉' | '展览';
+
+type TimelineEntry = {
+  id: string;
+  year: string;
+  category: TimelineCategory;
+  content: string;
+};
+
+const TIMELINE_FIELDS: Array<{
+  key: 'resumeExperience' | 'resumeAwards' | 'resumeExhibitions';
+  category: TimelineCategory;
+}> = [
+  { key: 'resumeExperience', category: '经历' },
+  { key: 'resumeAwards', category: '荣誉' },
+  { key: 'resumeExhibitions', category: '展览' },
+];
+
+const createTimelineEntryId = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `timeline-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+const parseTimelineEntries = (copy: HomepageCopy): TimelineEntry[] => {
+  const entries = TIMELINE_FIELDS.flatMap(({ key, category }) =>
+    String(copy[key] || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const match = line.match(/^(\d{4})\s*(?:[-—–]\s*)?(.+)$/);
+        return {
+          id: createTimelineEntryId(),
+          year: match?.[1] || '',
+          category,
+          content: match?.[2]?.trim() || line,
+        };
+      }),
+  );
+
+  return entries.sort((a, b) => {
+    const yearA = Number(a.year) || Number.MAX_SAFE_INTEGER;
+    const yearB = Number(b.year) || Number.MAX_SAFE_INTEGER;
+    return yearA - yearB;
+  });
+};
+
+const serializeTimelineEntries = (
+  entries: TimelineEntry[],
+): Pick<
+  HomepageCopy,
+  'resumeExperience' | 'resumeAwards' | 'resumeExhibitions'
+> => {
+  const result: Record<TimelineCategory, string[]> = {
+    经历: [],
+    荣誉: [],
+    展览: [],
+  };
+
+  [...entries]
+    .sort((a, b) => Number(a.year) - Number(b.year))
+    .forEach((entry) => {
+      result[entry.category].push(
+        `${entry.year.trim()} - ${entry.content.trim()}`,
+      );
+    });
+
+  return {
+    resumeExperience: result['经历'].join('\n'),
+    resumeAwards: result['荣誉'].join('\n'),
+    resumeExhibitions: result['展览'].join('\n'),
+  };
+};
+
 const PROFILE_COPY_SECTIONS: CopySection[] = [
   {
     title: '个人形象照',
@@ -501,36 +552,29 @@ const PROFILE_COPY_SECTIONS: CopySection[] = [
       { key: 'bioManifesto', label: '艺术宣言', multiline: true, rows: 2 },
     ],
   },
-  {
-    title: '履历与荣誉',
-    description: '从业经历、获奖、展览等，每行一条',
-    fields: [
-      { key: 'resumeExperience', label: '从业经历', multiline: true, rows: 6, fullWidth: true, hint: '每行一条，格式：年份 - 内容' },
-      { key: 'resumeAwards', label: '获奖荣誉', multiline: true, rows: 6, fullWidth: true, hint: '每行一条，格式：年份 - 内容' },
-      { key: 'resumeExhibitions', label: '展览与发表', multiline: true, rows: 6, fullWidth: true, hint: '每行一条，格式：年份 - 内容' },
-    ],
-  },
 ];
 
 const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
   {
-    title: 'Hero 首屏',
-    description: '首页最上方大图区域的文字内容和艺术签名',
+    title: '视频首屏',
+    description: '首页视频主视觉的标语',
     fields: [
-      { key: 'signatureUrl', label: '艺术签名', type: 'image', fullWidth: true, hint: '建议上传透明背景 PNG，将自动转为白色显示在深色背景上' },
-      { key: 'heroMainTitle', label: '主标题（摄影师名）' },
-      { key: 'heroSubtitle', label: '英文副标题' },
-      { key: 'heroSlogan', label: 'Slogan 标语' },
-      { key: 'heroHonors', label: '荣誉标签（用 / 分隔）', multiline: true, rows: 2 },
+      {
+        key: 'heroSlogan',
+        label: '首屏标语',
+        multiline: true,
+        rows: 2,
+        fullWidth: true,
+        hint: '可留空，留空后首页视频区不显示主标语。',
+      },
     ],
   },
   {
-    title: '图片作品区',
-    description: '精选影像、图片系列、图片分类三个区块的标题',
+    title: '图片展示',
+    description: '首页图片轮播、图片系列和更多图片系列',
     fields: [
       { key: 'imageWorksEyebrow', label: '精选影像 · 小字标签' },
       { key: 'imageWorksTitle', label: '精选影像 · 主标题' },
-      { key: 'imageWorksSubtitle', label: '精选影像 · 副标题', multiline: true, rows: 2 },
       { key: 'imageSeriesEyebrow', label: '图片系列 · 小字标签' },
       { key: 'imageSeriesTitle', label: '图片系列 · 主标题' },
       { key: 'imageSeriesSubtitle', label: '图片系列 · 副标题', multiline: true, rows: 2 },
@@ -539,8 +583,8 @@ const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
     ],
   },
   {
-    title: '视频作品区',
-    description: '动态影像、视频系列、视频分类三个区块的标题',
+    title: '视频内容',
+    description: '首页动态影像、视频系列和更多视频系列',
     fields: [
       { key: 'videoWorksEyebrow', label: '动态影像 · 小字标签' },
       { key: 'videoWorksTitle', label: '动态影像 · 主标题' },
@@ -553,21 +597,18 @@ const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
     ],
   },
   {
-    title: '数字旅程',
-    description: '统计数字区块的标题和标签',
+    title: '数字旅程与底部',
+    description: '统计数字、底部合作邀请和页脚版权',
     fields: [
       { key: 'statsEyebrow', label: '小字标签' },
-      { key: 'statsTitle', label: '区块标题' },
+      {
+        key: 'statsTitle',
+        label: '光影足迹 · 副标题',
+        hint: '显示在“光影足迹”标题下方。',
+      },
       { key: 'statsArtworksLabel', label: '作品数标签（如：幅作品）' },
-      { key: 'statsSeriesLabel', label: '系列数标签（如：个系列）' },
       { key: 'statsCitiesLabel', label: '城市数标签（如：座城市）' },
       { key: 'statsCountriesLabel', label: '国家数标签（如：个国家）' },
-    ],
-  },
-  {
-    title: 'CTA 与页脚',
-    description: '底部行动号召区和页脚版权文字',
-    fields: [
       { key: 'ctaTitle', label: 'CTA 主标题' },
       { key: 'ctaSubtitle', label: 'CTA 副标题', multiline: true, rows: 2 },
       { key: 'ctaButtonText', label: 'CTA 按钮文字' },
@@ -686,6 +727,7 @@ interface PortraitUploadFieldProps {
 
 const PortraitUploadField: React.FC<PortraitUploadFieldProps> = ({ value, onChange }) => {
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { uploadFile } = useUploadFile();
 
@@ -717,7 +759,23 @@ const PortraitUploadField: React.FC<PortraitUploadFieldProps> = ({ value, onChan
   };
 
   return (
-    <div className="space-y-3">
+    <div
+      className={cn(
+        'space-y-3 rounded-sm transition-shadow',
+        isDragging && 'ring-1 ring-primary',
+      )}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!uploading) setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setIsDragging(false);
+        const file = event.dataTransfer.files?.[0];
+        if (file && !uploading) void handleFile(file);
+      }}
+    >
       {value ? (
         <div className="relative inline-block overflow-hidden rounded-sm border border-border">
           <Image
@@ -740,7 +798,7 @@ const PortraitUploadField: React.FC<PortraitUploadFieldProps> = ({ value, onChan
           onClick={() => inputRef.current?.click()}
         >
           <Upload size={24} strokeWidth={1.5} />
-          <span className="text-sm">点击上传个人形象照</span>
+          <span className="text-sm">点击或拖拽上传个人形象照</span>
           <span className="text-xs text-muted-foreground/70">建议 4:5 竖构图，不超过 5MB</span>
         </div>
       )}
@@ -828,7 +886,7 @@ const HomepageCopyPanel: React.FC = () => {
         <div>
           <h2 className="font-display text-2xl">首页文案</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            自定义首页所有文字内容，修改后前台刷新立即生效
+            按首页实际板块管理文案；留空字段会在前台自动隐藏
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleReset}>
@@ -977,7 +1035,7 @@ const ProfileCopyPanel: React.FC = () => {
         <div>
           <h2 className="font-display text-2xl">个人档案</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            管理摄影师个人形象、基本信息、简介与履历，修改后前台关于页立即生效
+            管理个人形象、基本信息和简介；履历统一在“时间历程”中维护
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleReset}>
@@ -1059,6 +1117,231 @@ const ProfileCopyPanel: React.FC = () => {
   );
 };
 
+const TimelineCopyPanel: React.FC = () => {
+  const queryClient = useQueryClient();
+  const { data: copy, isLoading } = useQuery({
+    queryKey: ['homepage-copy'],
+    queryFn: portfolio.getHomepageCopy,
+  });
+  const [entries, setEntries] = useState<TimelineEntry[]>([]);
+
+  useEffect(() => {
+    if (copy) {
+      setEntries(parseTimelineEntries(copy));
+    }
+  }, [copy]);
+
+  const mutation = useMutation({
+    mutationFn: portfolio.updateHomepageCopy,
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['homepage-copy'], data);
+      queryClient.invalidateQueries({ queryKey: ['homepage-copy'] });
+      toast.success('时间历程已保存');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || '保存失败');
+    },
+  });
+
+  const updateEntry = (
+    id: string,
+    patch: Partial<Omit<TimelineEntry, 'id'>>,
+  ) => {
+    setEntries((current) =>
+      current.map((entry) =>
+        entry.id === id ? { ...entry, ...patch } : entry,
+      ),
+    );
+  };
+
+  const addEntry = () => {
+    setEntries((current) => [
+      ...current,
+      {
+        id: createTimelineEntryId(),
+        year: String(new Date().getFullYear()),
+        category: '经历',
+        content: '',
+      },
+    ]);
+  };
+
+  const removeEntry = (id: string) => {
+    setEntries((current) => current.filter((entry) => entry.id !== id));
+    toast.info('已从当前编辑中移除，保存后生效');
+  };
+
+  const handleSave = () => {
+    if (entries.length === 0) {
+      mutation.mutate(serializeTimelineEntries([]));
+      return;
+    }
+
+    const invalidEntry = entries.find(
+      (entry) =>
+        !/^\d{4}$/.test(entry.year.trim()) || !entry.content.trim(),
+    );
+    if (invalidEntry) {
+      toast.error('请为每条时间历程填写四位年份和事件内容');
+      return;
+    }
+
+    mutation.mutate(serializeTimelineEntries(entries));
+  };
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <Skeleton key={index} className="h-28 w-full rounded-lg" />
+        ))}
+      </div>
+    );
+  }
+
+  const categoryCounts = entries.reduce(
+    (counts, entry) => ({
+      ...counts,
+      [entry.category]: counts[entry.category] + 1,
+    }),
+    { 经历: 0, 荣誉: 0, 展览: 0 } as Record<TimelineCategory, number>,
+  );
+
+  return (
+    <div className="admin-content-panel mx-auto max-w-5xl space-y-8">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="font-display text-2xl">时间历程</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            统一管理首页时间轴与关于页履历；保存后按年份自动排序展示。
+          </p>
+        </div>
+        <Button type="button" onClick={addEntry} className="shrink-0">
+          <Plus className="mr-1.5 h-4 w-4" />
+          新增历程
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        {(['经历', '荣誉', '展览'] as TimelineCategory[]).map((category) => (
+          <div
+            key={category}
+            className="border border-border bg-foreground/[0.025] px-4 py-3"
+          >
+            <p className="text-xs text-muted-foreground">{category}</p>
+            <p className="mt-1 font-display text-2xl text-foreground">
+              {categoryCounts[category]}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {entries.length === 0 ? (
+        <div className="flex min-h-52 flex-col items-center justify-center border border-dashed border-border px-6 text-center">
+          <History className="h-9 w-9 text-muted-foreground/45" />
+          <p className="mt-4 font-display text-xl text-foreground">
+            还没有时间历程
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            点击「新增历程」添加第一条记录
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {entries.map((entry) => (
+            <div
+              key={entry.id}
+              className="grid gap-4 border border-border bg-foreground/[0.025] p-4 md:grid-cols-[104px_130px_minmax(0,1fr)_40px] md:items-start"
+            >
+              <div className="space-y-2">
+                <Label htmlFor={`timeline-year-${entry.id}`}>年份</Label>
+                <Input
+                  id={`timeline-year-${entry.id}`}
+                  value={entry.year}
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="2026"
+                  onChange={(event) =>
+                    updateEntry(entry.id, {
+                      year: event.target.value.replace(/\D/g, '').slice(0, 4),
+                    })
+                  }
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>类型</Label>
+                <Select
+                  value={entry.category}
+                  onValueChange={(value) =>
+                    updateEntry(entry.id, {
+                      category: value as TimelineCategory,
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="经历">经历</SelectItem>
+                    <SelectItem value="荣誉">荣誉</SelectItem>
+                    <SelectItem value="展览">展览</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor={`timeline-content-${entry.id}`}>
+                  事件内容
+                </Label>
+                <Textarea
+                  id={`timeline-content-${entry.id}`}
+                  value={entry.content}
+                  rows={2}
+                  placeholder="例如：举办《光影诗行》个人摄影展"
+                  onChange={(event) =>
+                    updateEntry(entry.id, { content: event.target.value })
+                  }
+                  className="resize-y"
+                />
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`删除 ${entry.year} 年时间历程`}
+                onClick={() => removeEntry(entry.id)}
+                className="justify-self-start text-muted-foreground hover:text-destructive md:mt-7"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
+        <p className="text-xs leading-5 text-muted-foreground">
+          该数据同时用于首页时间轴和关于页履历，并按年份从早到晚排列。
+        </p>
+        <div className="flex items-center gap-3">
+          {mutation.isSuccess && (
+            <span className="text-sm text-primary">已保存</span>
+          )}
+          <Button onClick={handleSave} disabled={mutation.isPending}>
+            {mutation.isPending && (
+              <ShutterSpinner size={16} className="mr-2 animate-spin" />
+            )}
+            保存时间历程
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const CooperationPanel: React.FC = () => {
   const queryClient = useQueryClient();
   const { data: copy, isLoading } = useQuery({
@@ -1122,7 +1405,7 @@ const CooperationPanel: React.FC = () => {
         <div>
           <h2 className="font-display text-2xl">商业合作</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            管理商业合作页全部内容：合作范围、联系方式、合作流程，修改后前台立即生效
+            管理合作范围、联系方式和流程；可不填写的文案会直接隐藏
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleReset}>
@@ -1216,12 +1499,19 @@ const HERO_SLIDE_FORM_INIT: HeroSlideForm = {
   subtitle: '',
 };
 
-const HeroCarouselPanel: React.FC = () => {
+const HeroCarouselPanel: React.FC<{
+  mediaType: 'image' | 'video';
+}> = ({ mediaType }) => {
   const queryClient = useQueryClient();
+  const { uploadFile } = useUploadFile();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingSlide, setEditingSlide] = useState<HeroSlide | null>(null);
   const [form, setForm] = useState<HeroSlideForm>(HERO_SLIDE_FORM_INIT);
   const [deleteTarget, setDeleteTarget] = useState<HeroSlide | null>(null);
+  const [uploading, setUploading] = useState<'media' | 'thumbnail' | null>(null);
+  const [dragTarget, setDragTarget] = useState<'media' | 'thumbnail' | null>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const { data: slides, isLoading } = useQuery({
     queryKey: ['hero-slides'],
@@ -1229,17 +1519,20 @@ const HeroCarouselPanel: React.FC = () => {
   });
 
   const sortedSlides = slides
-    ? [...slides].sort((a: HeroSlide, b: HeroSlide) => a.sortOrder - b.sortOrder)
+    ? slides
+        .filter((slide: HeroSlide) => slide.mediaType === mediaType)
+        .sort((a: HeroSlide, b: HeroSlide) => a.sortOrder - b.sortOrder)
     : [];
+  const mediaLabel = mediaType === 'video' ? '视频' : '图片';
 
   const createMutation = useMutation({
     mutationFn: (body: CreateHeroSlideRequest) => portfolio.createHeroSlide(body),
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
-      toast.success('轮播项已创建');
+      toast.success(`${mediaLabel}轮播项已创建`);
       setDialogOpen(false);
-      setForm(HERO_SLIDE_FORM_INIT);
+      setForm({ ...HERO_SLIDE_FORM_INIT, mediaType });
     },
     onError: (err: Error) => {
       toast.error(getErrMsg(err));
@@ -1252,7 +1545,7 @@ const HeroCarouselPanel: React.FC = () => {
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
-      toast.success('轮播项已更新');
+      toast.success(`${mediaLabel}轮播项已更新`);
       setDialogOpen(false);
       setEditingSlide(null);
     },
@@ -1292,7 +1585,7 @@ const HeroCarouselPanel: React.FC = () => {
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hero-slides'] });
-      toast.success('轮播项已删除');
+      toast.success(`${mediaLabel}轮播项已删除`);
       setDeleteTarget(null);
     },
     onError: (err: Error) => {
@@ -1302,7 +1595,7 @@ const HeroCarouselPanel: React.FC = () => {
 
   const handleOpenCreate = () => {
     setEditingSlide(null);
-    setForm(HERO_SLIDE_FORM_INIT);
+    setForm({ ...HERO_SLIDE_FORM_INIT, mediaType });
     setDialogOpen(true);
   };
 
@@ -1344,6 +1637,39 @@ const HeroCarouselPanel: React.FC = () => {
     }
   };
 
+  const handleUpload = async (
+    file: File | undefined,
+    target: 'media' | 'thumbnail',
+  ) => {
+    if (!file) return;
+    const validationError =
+      target === 'media' ? validateFile(file, mediaType) : validateFile(file, 'image');
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
+    setUploading(target);
+    try {
+      const url = await uploadFile(file);
+      setForm((current) => ({
+        ...current,
+        ...(target === 'media'
+          ? {
+              mediaUrl: url,
+              thumbnailUrl:
+                mediaType === 'image' ? url : current.thumbnailUrl,
+            }
+          : { thumbnailUrl: url }),
+      }));
+      toast.success(target === 'media' ? `${mediaLabel}已上传` : '视频封面已上传');
+    } catch (err) {
+      toast.error(getErrMsg(err));
+    } finally {
+      setUploading(null);
+    }
+  };
+
   const handleMove = (index: number, direction: 'up' | 'down') => {
     if (!sortedSlides.length) return;
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
@@ -1352,9 +1678,10 @@ const HeroCarouselPanel: React.FC = () => {
     const newSlides = [...sortedSlides];
     [newSlides[index], newSlides[targetIndex]] = [newSlides[targetIndex], newSlides[index]];
 
+    const sortBase = mediaType === 'video' ? 1000 : 1;
     const reorderItems = newSlides.map((slide: HeroSlide, i: number) => ({
       id: slide.id,
-      sortOrder: i + 1,
+      sortOrder: sortBase + i,
     }));
     reorderMutation.mutate(reorderItems);
   };
@@ -1393,26 +1720,30 @@ const HeroCarouselPanel: React.FC = () => {
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl">Hero 轮播</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            管理首页首屏轮播的图片或视频，支持调整顺序，修改后前台立即生效
+          <h2 className="font-display text-xl">首页{mediaLabel}轮播</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            管理首页{mediaLabel}轮播，支持上传、调整顺序和启停，修改后前台立即生效
           </p>
         </div>
         <Button onClick={handleOpenCreate}>
           <Plus className="h-4 w-4 mr-1" />
-          新增轮播项
+          上传{mediaLabel}
         </Button>
       </div>
 
       {sortedSlides.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded">
-          <Images className="h-12 w-12 text-muted-foreground/40 mb-3" />
-          <p className="text-muted-foreground">暂无轮播项</p>
+        <div className="flex flex-col items-center justify-center py-10 border border-dashed border-border rounded">
+          {mediaType === 'video' ? (
+            <Film className="h-12 w-12 text-muted-foreground/40 mb-3" />
+          ) : (
+            <Images className="h-12 w-12 text-muted-foreground/40 mb-3" />
+          )}
+          <p className="text-muted-foreground">暂无{mediaLabel}轮播</p>
           <p className="text-sm text-muted-foreground/70 mt-1">
-            点击右上角「新增轮播项」开始添加
+            点击右上角「上传{mediaLabel}」开始添加
           </p>
         </div>
       ) : (
@@ -1420,14 +1751,15 @@ const HeroCarouselPanel: React.FC = () => {
           {sortedSlides.map((slide: HeroSlide, index: number) => (
             <div
               key={slide.id}
-              className="flex items-center gap-4 p-4 border border-border bg-card hover-elevate transition-colors"
+              className="flex items-center gap-3 p-3 border border-border bg-card hover-elevate transition-colors"
             >
               {/* Thumbnail */}
-              <div className="relative w-36 h-20 flex-shrink-0 overflow-hidden bg-muted">
-                {slide.mediaType === 'image' ? (
+              <div className="relative w-28 h-16 flex-shrink-0 overflow-hidden bg-muted">
+                {slide.mediaType === 'image' ||
+                (slide.mediaType === 'video' && slide.thumbnailUrl) ? (
                   <Image
                     src={slide.thumbnailUrl || slide.mediaUrl}
-                    alt={slide.title || '轮播图'}
+                    alt={slide.title || '轮播预览'}
                     fill
                     className="object-cover"
                   />
@@ -1442,7 +1774,7 @@ const HeroCarouselPanel: React.FC = () => {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded">
-                    {slide.mediaType === 'image' ? '图片' : '视频'}
+                    {mediaLabel}
                   </span>
                   {!slide.isActive && (
                     <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground/60 rounded">
@@ -1509,41 +1841,108 @@ const HeroCarouselPanel: React.FC = () => {
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+          <DialogHeader className="shrink-0">
             <DialogTitle>
-              {editingSlide ? '编辑轮播项' : '新增轮播项'}
+              {editingSlide ? `编辑首页${mediaLabel}` : `上传首页${mediaLabel}`}
             </DialogTitle>
             <DialogDescription>
               {editingSlide
-                ? '修改轮播项的媒体地址和文案'
-                : '添加一张新的轮播图片或视频'}
+                ? `替换${mediaLabel}文件或修改标题文案`
+                : `上传一个首页${mediaLabel}轮播项`}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            {!editingSlide && (
-              <div className="space-y-2">
-                <Label>类型</Label>
-                <Select
-                  value={form.mediaType}
-                  onValueChange={(v) =>
-                    setForm((prev) => ({ ...prev, mediaType: v as 'image' | 'video' }))
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto py-2 pr-1 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
+            <div className="space-y-2">
+              <Label>{mediaLabel}文件</Label>
+              <div
+                className={cn(
+                  'space-y-3 border border-dashed p-4 transition-colors',
+                  dragTarget === 'media'
+                    ? 'border-primary bg-primary/[0.06]'
+                    : 'border-border bg-foreground/[0.025]',
+                )}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!uploading) setDragTarget('media');
+                }}
+                onDragLeave={() => setDragTarget(null)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragTarget(null);
+                  if (!uploading) {
+                    void handleUpload(event.dataTransfer.files?.[0], 'media');
                   }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="image">图片</SelectItem>
-                    <SelectItem value="video">视频</SelectItem>
-                  </SelectContent>
-                </Select>
+                }}
+              >
+                <input
+                  ref={mediaInputRef}
+                  type="file"
+                  accept={mediaType === 'video' ? VIDEO_ACCEPT : IMAGE_ACCEPT}
+                  className="hidden"
+                  onChange={(event) => {
+                    void handleUpload(event.target.files?.[0], 'media');
+                    event.currentTarget.value = '';
+                  }}
+                />
+
+                {form.mediaUrl ? (
+                  <div className="relative mx-auto h-40 w-full max-w-md overflow-hidden border border-border bg-muted">
+                    {mediaType === 'image' ? (
+                      <Image
+                        src={form.mediaUrl}
+                        alt="首页图片预览"
+                        fill
+                        className="object-cover"
+                      />
+                    ) : (
+                      <video
+                        src={form.mediaUrl}
+                        controls
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex h-36 w-full flex-col items-center justify-center bg-muted/35 text-muted-foreground">
+                    {mediaType === 'video' ? (
+                      <Film className="h-10 w-10" />
+                    ) : (
+                      <ImageIcon className="h-10 w-10" />
+                    )}
+                    <p className="mt-3 text-sm">尚未选择{mediaLabel}文件</p>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => mediaInputRef.current?.click()}
+                    disabled={uploading !== null}
+                  >
+                    {uploading === 'media' ? (
+                      <ShutterSpinner size={15} className="mr-2 animate-spin" />
+                    ) : (
+                      <Upload className="mr-2 h-4 w-4" />
+                    )}
+                    {form.mediaUrl ? `重新上传${mediaLabel}` : `选择${mediaLabel}文件`}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {mediaType === 'video'
+                      ? '支持 MP4、MOV、WebM，可拖拽文件到这里'
+                      : '支持 JPG、PNG、WebP、AVIF、GIF，可拖拽文件到这里'}
+                  </p>
+                </div>
               </div>
-            )}
+            </div>
 
             <div className="space-y-2">
-              <Label htmlFor="hero-media-url">媒体地址</Label>
+              <Label htmlFor="hero-media-url">媒体地址（可选）</Label>
               <Input
                 id="hero-media-url"
                 placeholder="https://..."
@@ -1551,24 +1950,79 @@ const HeroCarouselPanel: React.FC = () => {
                 onChange={(e) => setForm((prev) => ({ ...prev, mediaUrl: e.target.value }))}
               />
               <p className="text-xs text-muted-foreground">
-                粘贴图片或视频的完整 URL
+                上传后会自动填写，也可以直接粘贴完整 URL
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="hero-thumb-url">缩略图地址（可选）</Label>
-              <Input
-                id="hero-thumb-url"
-                placeholder="https://..."
-                value={form.thumbnailUrl}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, thumbnailUrl: e.target.value }))
-                }
-              />
-              <p className="text-xs text-muted-foreground">
-                视频类型建议填写，用于后台列表预览
-              </p>
-            </div>
+            {mediaType === 'video' && (
+              <div className="space-y-2">
+                <Label>视频封面（可选）</Label>
+                <input
+                  ref={thumbnailInputRef}
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  className="hidden"
+                  onChange={(event) => {
+                    void handleUpload(event.target.files?.[0], 'thumbnail');
+                    event.currentTarget.value = '';
+                  }}
+                />
+                <div
+                  className={cn(
+                    'flex items-center gap-3 border border-dashed p-3 transition-colors',
+                    dragTarget === 'thumbnail'
+                      ? 'border-primary bg-primary/[0.06]'
+                      : 'border-border',
+                  )}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!uploading) setDragTarget('thumbnail');
+                  }}
+                  onDragLeave={() => setDragTarget(null)}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setDragTarget(null);
+                    if (!uploading) {
+                      void handleUpload(
+                        event.dataTransfer.files?.[0],
+                        'thumbnail',
+                      );
+                    }
+                  }}
+                >
+                  {form.thumbnailUrl && (
+                    <div className="relative h-16 w-28 shrink-0 overflow-hidden border border-border bg-muted">
+                      <Image
+                        src={form.thumbnailUrl}
+                        alt="视频封面预览"
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => thumbnailInputRef.current?.click()}
+                    disabled={uploading !== null}
+                  >
+                    {uploading === 'thumbnail' ? (
+                      <ShutterSpinner size={15} className="mr-2 animate-spin" />
+                    ) : (
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                    )}
+                    上传或拖入视频封面
+                  </Button>
+                </div>
+                <Input
+                  placeholder="也可以粘贴封面图片 URL"
+                  value={form.thumbnailUrl}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, thumbnailUrl: e.target.value }))
+                  }
+                />
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="hero-title">标题</Label>
@@ -1595,15 +2049,18 @@ const HeroCarouselPanel: React.FC = () => {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t border-border pt-4">
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleSubmit} disabled={isSubmitting}>
-              {isSubmitting && (
+            <Button
+              onClick={handleSubmit}
+              disabled={isSubmitting || uploading !== null}
+            >
+              {(isSubmitting || uploading !== null) && (
                 <ShutterSpinner size={14} className="mr-2 animate-spin" />
               )}
-              {editingSlide ? '保存修改' : '创建'}
+              {editingSlide ? '保存修改' : `创建${mediaLabel}轮播`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1674,6 +2131,8 @@ interface ArtworkDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editItem?: Artwork | null;
+  initialFile?: File | null;
+  mediaType: 'image' | 'video';
   seriesList: Series[];
   categoryList: Category[];
   onCreate: (body: CreateArtworkRequest, file: File, rawFile: File | null) => Promise<void>;
@@ -1684,6 +2143,8 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
   open,
   onOpenChange,
   editItem,
+  initialFile,
+  mediaType: lockedMediaType,
   seriesList,
   categoryList,
   onCreate,
@@ -1694,7 +2155,9 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [rawFile, setRawFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
-  const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  const [mediaType, setMediaType] = useState<'image' | 'video'>(
+    lockedMediaType,
+  );
   const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [metadata, setMetadata] = useState<MediaMetadata | null>(null);
@@ -1736,11 +2199,11 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
         setFile(null);
         setRawFile(null);
         setPreviewUrl('');
-        setMediaType('image');
+        setMediaType(lockedMediaType);
         setMetadata(null);
       }
     }
-  }, [open, editItem]);
+  }, [open, editItem, lockedMediaType]);
 
   useEffect(() => {
     if (file) {
@@ -1752,7 +2215,16 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
 
   const handleFile = useCallback(async (f: File | null) => {
     if (!f) return;
-    const err = mediaType === 'image'
+    const nextMediaType = f.type.startsWith('video/') ? 'video' : 'image';
+    if (nextMediaType !== lockedMediaType) {
+      toast.error(
+        lockedMediaType === 'image'
+          ? '当前通道仅支持上传图片作品'
+          : '当前通道仅支持上传视频作品',
+      );
+      return;
+    }
+    const err = nextMediaType === 'image'
       ? validateArtworkImageFile(f)
       : validateArtworkVideoFile(f);
     if (err) {
@@ -1761,7 +2233,7 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
     }
     setFile(f);
     setRawFile(null);
-    setMediaType(f.type.startsWith('video/') ? 'video' : 'image');
+    setMediaType(nextMediaType);
     setMetadata(null);
     setMetadataLoading(true);
     try {
@@ -1780,7 +2252,13 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
     } finally {
       setMetadataLoading(false);
     }
-  }, [mediaType]);
+  }, [lockedMediaType]);
+
+  useEffect(() => {
+    if (open && !editItem && initialFile) {
+      void handleFile(initialFile);
+    }
+  }, [editItem, handleFile, initialFile, open]);
 
   const handleDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
@@ -1876,54 +2354,25 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="font-display text-xl">
-            {isEdit ? '编辑作品' : '上传作品'}
+            {isEdit
+              ? '编辑作品'
+              : lockedMediaType === 'video'
+                ? '上传视频作品'
+                : '上传图片作品'}
           </DialogTitle>
           <DialogDescription>
-            {isEdit ? '修改作品信息' : '上传图片或视频作品到作品集'}
+            {isEdit
+              ? '修改作品信息'
+              : lockedMediaType === 'video'
+                ? '上传视频作品到作品集'
+                : '上传图片作品到作品集'}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {!isEdit && (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMediaType('image');
-                  setFile(null);
-                  setPreviewUrl('');
-                }}
-                className={cn(
-                  'flex-1 rounded-md border px-4 py-2 text-sm font-medium transition-colors',
-                  mediaType === 'image'
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border text-muted-foreground hover:border-primary/60',
-                )}
-              >
-                图片作品
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMediaType('video');
-                  setFile(null);
-                  setPreviewUrl('');
-                }}
-                className={cn(
-                  'flex-1 rounded-md border px-4 py-2 text-sm font-medium transition-colors',
-                  mediaType === 'video'
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border text-muted-foreground hover:border-primary/60',
-                )}
-              >
-                视频作品
-              </button>
-            </div>
-          )}
-
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-2 pr-1">
           {/* Upload area */}
           {!isEdit && (
             <div
@@ -2220,7 +2669,7 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t border-border pt-4">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -2277,6 +2726,7 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -2461,10 +2911,25 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-56 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-border px-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/[0.03]"
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDragging(false);
+              addFiles(event.dataTransfer.files);
+            }}
+            className={cn(
+              'flex min-h-56 w-full flex-col items-center justify-center gap-3 border-2 border-dashed px-6 text-center transition-colors',
+              isDragging
+                ? 'border-primary bg-primary/[0.06]'
+                : 'border-border hover:border-primary/60 hover:bg-primary/[0.03]',
+            )}
           >
             <Files className="h-9 w-9 text-muted-foreground" />
-            <span className="font-medium">选择多个文件</span>
+            <span className="font-medium">拖拽文件到这里，或点击选择多个文件</span>
             <span className="text-xs text-muted-foreground">
               {mediaType === 'image'
                 ? '支持 JPG、PNG、WebP、AVIF、GIF；可一次多选'
@@ -2732,6 +3197,7 @@ const SeriesDialog: React.FC<SeriesDialogProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { uploadFile } = useUploadFile();
 
@@ -2827,8 +3293,29 @@ const SeriesDialog: React.FC<SeriesDialogProps> = ({
         <div className="space-y-4">
           {/* Cover upload */}
           <div
-            className="relative flex flex-col items-center justify-center border-2 border-dashed rounded-md p-6 transition-colors cursor-pointer hover:border-primary/60 hover:bg-accent/30"
+            className={cn(
+              'relative flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-6 transition-colors',
+              isDragging
+                ? 'border-primary bg-primary/[0.06]'
+                : 'hover:border-primary/60 hover:bg-accent/30',
+            )}
             onClick={() => fileInputRef.current?.click()}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDragging(false);
+              const droppedFile = event.dataTransfer.files?.[0];
+              if (!droppedFile) return;
+              if (validateFile(droppedFile, 'image')) {
+                toast.error('请上传图片格式文件');
+                return;
+              }
+              setFile(droppedFile);
+            }}
           >
             <input
               ref={fileInputRef}
@@ -2870,7 +3357,7 @@ const SeriesDialog: React.FC<SeriesDialogProps> = ({
             ) : (
               <div className="flex flex-col items-center gap-2 text-center">
                 <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                <p className="text-sm font-medium">点击上传封面图</p>
+                <p className="text-sm font-medium">点击或拖拽上传封面图</p>
                 <p className="text-xs text-muted-foreground">
                   建议比例 3:4，横图或竖图皆可
                 </p>
@@ -3027,6 +3514,7 @@ const CategoryDialog: React.FC<CategoryDialogProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { uploadFile } = useUploadFile();
 
@@ -3108,8 +3596,29 @@ const CategoryDialog: React.FC<CategoryDialogProps> = ({
 
         <div className="space-y-4">
           <div
-            className="relative flex flex-col items-center justify-center border-2 border-dashed rounded-md p-6 transition-colors cursor-pointer hover:border-primary/60 hover:bg-accent/30"
+            className={cn(
+              'relative flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-6 transition-colors',
+              isDragging
+                ? 'border-primary bg-primary/[0.06]'
+                : 'hover:border-primary/60 hover:bg-accent/30',
+            )}
             onClick={() => fileInputRef.current?.click()}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDragging(false);
+              const droppedFile = event.dataTransfer.files?.[0];
+              if (!droppedFile) return;
+              if (validateFile(droppedFile, 'image')) {
+                toast.error('请上传图片格式文件');
+                return;
+              }
+              setFile(droppedFile);
+            }}
           >
             <input
               ref={fileInputRef}
@@ -3151,7 +3660,7 @@ const CategoryDialog: React.FC<CategoryDialogProps> = ({
             ) : (
               <div className="flex flex-col items-center gap-2 text-center">
                 <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                <p className="text-sm font-medium">点击上传封面图</p>
+                <p className="text-sm font-medium">点击或拖拽上传封面图</p>
                 <p className="text-xs text-muted-foreground">
                   建议横版，宽高比 16:9
                 </p>
@@ -3237,6 +3746,294 @@ const CategoryDialog: React.FC<CategoryDialogProps> = ({
               <ShutterSpinner size={16} className="animate-spin" />
             )}
             {isEdit ? '保存修改' : '创建分类'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+/* ---------- Collection Artwork Manager ---------- */
+
+type ManagedCollection =
+  | { kind: 'series'; item: Series }
+  | { kind: 'category'; item: Category };
+
+interface CollectionArtworkManagerProps {
+  selection: ManagedCollection | null;
+  artworks: Artwork[];
+  seriesMap: Map<string, Series>;
+  categoryMap: Map<string, Category>;
+  loading: boolean;
+  onOpenChange: (open: boolean) => void;
+  onAssign: (ids: string[], targetId: string | null) => Promise<void>;
+}
+
+const CollectionArtworkManager: React.FC<
+  CollectionArtworkManagerProps
+> = ({
+  selection,
+  artworks,
+  seriesMap,
+  categoryMap,
+  loading,
+  onOpenChange,
+  onAssign,
+}) => {
+  const [search, setSearch] = useState('');
+  const [scope, setScope] = useState<'all' | 'unassigned' | 'current'>('all');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!selection) return;
+    setSearch('');
+    setScope('all');
+    setSelectedIds(new Set());
+  }, [selection?.kind, selection?.item.id]);
+
+  const currentTargetId = selection?.item.id ?? '';
+  const collectionTitle = selection
+    ? selection.kind === 'series'
+      ? (selection.item as Series).titleZh
+      : (selection.item as Category).nameZh
+    : '';
+  const collectionLabel = selection?.kind === 'series' ? '系列' : '分类';
+
+  const getAssignedId = useCallback(
+    (artwork: Artwork) =>
+      selection?.kind === 'series'
+        ? artwork.seriesId
+        : artwork.categoryId,
+    [selection?.kind],
+  );
+
+  const filteredArtworks = React.useMemo(() => {
+    if (!selection) return [];
+    const keyword = search.trim().toLowerCase();
+    return artworks.filter((artwork) => {
+      const assignedId = getAssignedId(artwork);
+      if (scope === 'unassigned' && assignedId) return false;
+      if (scope === 'current' && assignedId !== currentTargetId) return false;
+      if (!keyword) return true;
+      const seriesName = artwork.seriesId
+        ? seriesMap.get(artwork.seriesId)?.titleZh
+        : '';
+      const categoryName = artwork.categoryId
+        ? categoryMap.get(artwork.categoryId)?.nameZh
+        : '';
+      return [
+        artwork.title,
+        artwork.description,
+        seriesName,
+        categoryName,
+      ].some((value) => value?.toLowerCase().includes(keyword));
+    });
+  }, [
+    artworks,
+    categoryMap,
+    currentTargetId,
+    getAssignedId,
+    scope,
+    search,
+    selection,
+    seriesMap,
+  ]);
+
+  const currentCount = artworks.filter(
+    (artwork) => getAssignedId(artwork) === currentTargetId,
+  ).length;
+  const unassignedCount = artworks.filter(
+    (artwork) => !getAssignedId(artwork),
+  ).length;
+  const allVisibleSelected =
+    filteredArtworks.length > 0 &&
+    filteredArtworks.every((artwork) => selectedIds.has(artwork.id));
+  const hasCurrentSelection = artworks.some(
+    (artwork) =>
+      selectedIds.has(artwork.id) &&
+      getAssignedId(artwork) === currentTargetId,
+  );
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleVisible = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      filteredArtworks.forEach((artwork) => {
+        if (allVisibleSelected) next.delete(artwork.id);
+        else next.add(artwork.id);
+      });
+      return next;
+    });
+  };
+
+  const handleAssign = async (targetId: string | null) => {
+    if (!selection || selectedIds.size === 0) return;
+    setSaving(true);
+    try {
+      await onAssign(Array.from(selectedIds), targetId);
+      setSelectedIds(new Set());
+      onOpenChange(false);
+    } catch (error) {
+      logger.error('批量调整作品归类失败', error);
+      toast.error(getErrMsg(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!selection} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] max-w-5xl flex-col overflow-hidden">
+        <DialogHeader className="shrink-0">
+          <DialogTitle className="font-display text-xl">
+            管理「{collectionTitle}」中的作品
+          </DialogTitle>
+          <DialogDescription>
+            可搜索并勾选已有作品，批量调整它们所属的{collectionLabel}。
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="shrink-0 space-y-3 border-b border-border pb-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="搜索作品标题、描述、分类或系列"
+              className="pl-9"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { value: 'all' as const, label: `全部 ${artworks.length}` },
+              { value: 'unassigned' as const, label: `未归${collectionLabel} ${unassignedCount}` },
+              { value: 'current' as const, label: `当前${collectionLabel} ${currentCount}` },
+            ].map((item) => (
+              <Button
+                key={item.value}
+                type="button"
+                size="sm"
+                variant={scope === item.value ? 'default' : 'outline'}
+                onClick={() => setScope(item.value)}
+              >
+                {item.label}
+              </Button>
+            ))}
+            <button
+              type="button"
+              onClick={toggleVisible}
+              disabled={filteredArtworks.length === 0}
+              className="ml-auto text-xs font-medium text-primary transition-opacity hover:opacity-75 disabled:opacity-40"
+            >
+              {allVisibleSelected ? '取消全选当前结果' : '全选当前结果'}
+            </button>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {loading ? (
+            <div className="flex min-h-52 items-center justify-center gap-3 text-sm text-muted-foreground">
+              <ShutterSpinner size={22} className="animate-spin text-primary" />
+              正在读取作品…
+            </div>
+          ) : filteredArtworks.length === 0 ? (
+            <div className="flex min-h-52 flex-col items-center justify-center text-center text-sm text-muted-foreground">
+              <Images className="mb-3 h-9 w-9 opacity-40" />
+              没有符合筛选条件的作品
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filteredArtworks.map((artwork) => {
+                const selected = selectedIds.has(artwork.id);
+                const seriesName = artwork.seriesId
+                  ? seriesMap.get(artwork.seriesId)?.titleZh
+                  : '';
+                const categoryName = artwork.categoryId
+                  ? categoryMap.get(artwork.categoryId)?.nameZh
+                  : '';
+                return (
+                  <label
+                    key={artwork.id}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-3 rounded-md border p-2.5 transition-colors',
+                      selected
+                        ? 'border-primary/60 bg-primary/[0.07]'
+                        : 'border-border bg-card/50 hover:border-primary/35',
+                    )}
+                  >
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={() => toggleSelected(artwork.id)}
+                    />
+                    <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-sm bg-black/20">
+                      {artwork.mediaType === 'video' ? (
+                        <video
+                          src={artwork.imageUrl}
+                          muted
+                          preload="metadata"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={artwork.imageUrl}
+                          alt={artwork.title}
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {artwork.title}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-muted-foreground">
+                        系列：{seriesName || '未归系列'} · 分类：
+                        {categoryName || '未归分类'}
+                      </p>
+                    </div>
+                    {getAssignedId(artwork) === currentTargetId && (
+                      <span className="shrink-0 rounded-sm bg-primary/10 px-2 py-1 text-[10px] font-medium text-primary">
+                        已归入
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="shrink-0 border-t border-border pt-4">
+          <span className="mr-auto self-center text-xs text-muted-foreground">
+            已选择 {selectedIds.size} 个作品
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || !hasCurrentSelection}
+            onClick={() => void handleAssign(null)}
+          >
+            从当前{collectionLabel}移出
+          </Button>
+          <Button
+            type="button"
+            disabled={saving || selectedIds.size === 0}
+            onClick={() => void handleAssign(currentTargetId)}
+          >
+            {saving && (
+              <ShutterSpinner size={15} className="mr-2 animate-spin" />
+            )}
+            归入「{collectionTitle}」
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -3358,17 +4155,37 @@ const AdminPage: React.FC = () => {
     .filter(Boolean);
   const adminSection = adminSegments[0] ?? '';
   const adminSubsection = adminSegments[1] ?? '';
-  const uploadSection: 'image' | 'video' | 'hero-carousel' | null =
+  const uploadSection:
+    | 'image'
+    | 'video'
+    | 'hero-video'
+    | 'hero-image'
+    | null =
     adminSection === 'upload' &&
-    ['image', 'video', 'hero'].includes(adminSubsection)
-      ? (adminSubsection === 'hero'
-          ? 'hero-carousel'
-          : (adminSubsection as 'image' | 'video'))
+    ['image', 'video', 'hero', 'hero-video', 'hero-image'].includes(
+      adminSubsection,
+    )
+      ? adminSubsection === 'hero'
+        ? 'hero-image'
+        : (adminSubsection as
+            | 'image'
+            | 'video'
+            | 'hero-video'
+            | 'hero-image')
       : null;
-  const copySection: 'homepage' | 'profile' | 'cooperation' | null =
+  const copySection:
+    | 'homepage'
+    | 'profile'
+    | 'timeline'
+    | 'cooperation'
+    | null =
     adminSection === 'copy' &&
-    ['homepage', 'profile', 'cooperation'].includes(adminSubsection)
-      ? (adminSubsection as 'homepage' | 'profile' | 'cooperation')
+    ['homepage', 'profile', 'timeline', 'cooperation'].includes(adminSubsection)
+      ? (adminSubsection as
+          | 'homepage'
+          | 'profile'
+          | 'timeline'
+          | 'cooperation')
       : null;
   const [subTab, setSubTab] = useState<'artworks' | 'series' | 'categories'>('artworks');
 
@@ -3386,6 +4203,8 @@ const AdminPage: React.FC = () => {
   }, [uploadSection]);
 
   useEffect(() => {
+    if (!adminSection) return;
+
     let target = '';
     if (adminSection === 'upload' && uploadSection) return;
     if (adminSection === 'copy' && copySection) return;
@@ -3398,7 +4217,7 @@ const AdminPage: React.FC = () => {
     } else if (adminSection === 'settings') {
       target = '/admin/settings';
     } else {
-      target = '/admin/upload/image';
+      target = '/admin';
     }
 
     if (location.pathname !== target) {
@@ -3422,6 +4241,8 @@ const AdminPage: React.FC = () => {
   const [artworkDialogOpen, setArtworkDialogOpen] = useState(false);
   const [batchDialogOpen, setBatchDialogOpen] = useState(false);
   const [editingArtwork, setEditingArtwork] = useState<Artwork | null>(null);
+  const [initialArtworkFile, setInitialArtworkFile] = useState<File | null>(null);
+  const [uploadZoneDragging, setUploadZoneDragging] = useState(false);
 
   // Series dialog state
   const [seriesDialogOpen, setSeriesDialogOpen] = useState(false);
@@ -3430,6 +4251,8 @@ const AdminPage: React.FC = () => {
   // Category dialog state
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [managedCollection, setManagedCollection] =
+    useState<ManagedCollection | null>(null);
 
   // Delete confirm
   const [deleteTarget, setDeleteTarget] = useState<
@@ -3464,6 +4287,31 @@ const AdminPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   });
 
+  const managedMediaType =
+    managedCollection?.item.mediaType ?? currentMediaType;
+  const { data: managerSeriesData } = useQuery({
+    queryKey: ['series-list', managedMediaType],
+    queryFn: () => portfolio.getSeriesList(managedMediaType ?? undefined),
+    enabled: managedMediaType !== null,
+  });
+  const { data: managerCategoryData } = useQuery({
+    queryKey: ['category-list', managedMediaType],
+    queryFn: () => portfolio.getCategoryList(managedMediaType ?? undefined),
+    enabled: managedMediaType !== null,
+  });
+  const {
+    data: managerArtworkData,
+    isLoading: managerArtworksLoading,
+  } = useQuery({
+    queryKey: ['artworks', 'collection-manager', managedMediaType],
+    queryFn: () =>
+      portfolio.getArtworks({
+        mediaType: managedMediaType ?? undefined,
+        limit: 200,
+      }),
+    enabled: managedMediaType !== null && !!managedCollection,
+  });
+
   const {
     data: artworksData,
     isLoading: artworksLoading,
@@ -3483,9 +4331,16 @@ const AdminPage: React.FC = () => {
   const seriesList = seriesData?.items || [];
   const categoryList = categoryData?.items || [];
   const artworks = artworksData?.items || [];
+  const managerArtworks = managerArtworkData?.items || [];
 
   const seriesMap = new Map(seriesList.map((s: Series) => [s.id, s]));
   const categoryMap = new Map(categoryList.map((c: Category) => [c.id, c]));
+  const managerSeriesMap = new Map(
+    (managerSeriesData?.items || []).map((s: Series) => [s.id, s]),
+  );
+  const managerCategoryMap = new Map(
+    (managerCategoryData?.items || []).map((c: Category) => [c.id, c]),
+  );
 
   /* --- Mutations --- */
 
@@ -3504,6 +4359,7 @@ const AdminPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
       queryClient.invalidateQueries({ queryKey: ['category-list'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success(`「${data.title}」已上线，首页可见`);
     },
   });
@@ -3524,7 +4380,25 @@ const AdminPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
       queryClient.invalidateQueries({ queryKey: ['category-list'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success(`「${data.title}」已更新`);
+    },
+  });
+
+  const assignArtworksMutation = useMutation({
+    mutationFn: portfolio.assignArtworks,
+    retry: false,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.invalidateQueries({ queryKey: ['category-list'] });
+      queryClient.invalidateQueries({ queryKey: ['series-list'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
+      queryClient.invalidateQueries({ queryKey: ['stats'] });
+      toast.success(`已调整 ${data.updated} 个作品的归类`);
     },
   });
 
@@ -3539,6 +4413,7 @@ const AdminPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
       queryClient.invalidateQueries({ queryKey: ['category-list'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success('作品已删除，首页已同步移除');
     },
   });
@@ -3593,6 +4468,7 @@ const AdminPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['category-list'] });
       queryClient.invalidateQueries({ queryKey: ['stats'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success('分类已创建');
     },
   });
@@ -3609,6 +4485,7 @@ const AdminPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['category-list'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success('分类已更新');
     },
   });
@@ -3623,6 +4500,7 @@ const AdminPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success('分类已删除');
     },
   });
@@ -3670,6 +4548,18 @@ const AdminPage: React.FC = () => {
     await updateCategoryMutation.mutateAsync({ id: editingCategory.id, body });
   };
 
+  const handleAssignCollectionArtworks = async (
+    ids: string[],
+    targetId: string | null,
+  ) => {
+    if (!managedCollection) return;
+    await assignArtworksMutation.mutateAsync({
+      ids,
+      targetType: managedCollection.kind,
+      targetId,
+    });
+  };
+
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     try {
@@ -3695,9 +4585,9 @@ const AdminPage: React.FC = () => {
           {/* Header */}
           <header className="admin-topbar flex items-center justify-between gap-4">
             <Link
-              to="/"
+              to="/admin"
               className="flex items-center gap-3 text-foreground transition-opacity hover:opacity-80"
-              aria-label="返回公开网站"
+              aria-label="返回管理首页"
             >
               <ShutterLogo size={34} />
               <span>
@@ -3720,34 +4610,74 @@ const AdminPage: React.FC = () => {
             </Button>
           </header>
 
-          <h1 className="sr-only">作品管理系统</h1>
+          {!adminSection ? (
+            <section className="admin-landing">
+              <div className="admin-landing-heading">
+                <p className="font-mono text-[10px] uppercase tracking-[0.34em] text-primary/80">
+                  Photography Content Studio
+                </p>
+                <h1>选择管理功能</h1>
+                <p>进入对应页面完成上传、文案维护或站点配置</p>
+              </div>
+              <div className="admin-landing-grid">
+                <Link
+                  to="/admin/upload/image"
+                  className="admin-landing-card"
+                >
+                  <span className="admin-landing-index">01</span>
+                  <Upload className="h-8 w-8" />
+                  <h2>上传</h2>
+                  <p>图片作品、视频作品与首页视频/图片双通道</p>
+                  <span className="admin-card-action">进入上传页面 →</span>
+                </Link>
+                <Link
+                  to="/admin/copy/homepage"
+                  className="admin-landing-card"
+                >
+                  <span className="admin-landing-index">02</span>
+                  <Pencil className="h-8 w-8" />
+                  <h2>文案</h2>
+                  <p>首页文案、个人档案、时间历程与商业合作</p>
+                  <span className="admin-card-action">进入文案页面 →</span>
+                </Link>
+                <Link
+                  to="/admin/settings"
+                  className="admin-landing-card"
+                >
+                  <span className="admin-landing-index">03</span>
+                  <Settings className="h-8 w-8" />
+                  <h2>站点设置</h2>
+                  <p>联系方式、媒体存储与管理员密码</p>
+                  <span className="admin-card-action">进入设置页面 →</span>
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <>
+              <div className="admin-subpage-heading">
+                <Link to="/admin" className="admin-back-link">
+                  ← 返回管理首页
+                </Link>
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-primary/75">
+                    {adminSection === 'upload'
+                      ? 'Media Management'
+                      : adminSection === 'copy'
+                        ? 'Content Management'
+                        : 'Site Configuration'}
+                  </p>
+                  <h1>
+                    {adminSection === 'upload'
+                      ? '上传管理'
+                      : adminSection === 'copy'
+                        ? '文案管理'
+                        : '站点设置'}
+                  </h1>
+                </div>
+              </div>
 
-          <nav className="admin-page-nav" aria-label="管理功能区">
-            <Link
-              to="/admin/upload/image"
-              className={cn(adminSection === 'upload' && 'is-active')}
-            >
-              <Upload className="h-4 w-4" />
-              上传
-            </Link>
-            <Link
-              to="/admin/copy/homepage"
-              className={cn(adminSection === 'copy' && 'is-active')}
-            >
-              <Pencil className="h-4 w-4" />
-              文案
-            </Link>
-            <Link
-              to="/admin/settings"
-              className={cn(adminSection === 'settings' && 'is-active')}
-            >
-              <Settings className="h-4 w-4" />
-              站点设置
-            </Link>
-          </nav>
-
-          {adminSection === 'upload' && (
-            <nav className="admin-section-nav" aria-label="上传类型">
+              {adminSection === 'upload' && (
+              <nav className="admin-section-nav" aria-label="上传类型">
               <Link
                 to="/admin/upload/image"
                 className={cn(
@@ -3767,19 +4697,28 @@ const AdminPage: React.FC = () => {
                 视频作品
               </Link>
               <Link
-                to="/admin/upload/hero"
+                to="/admin/upload/hero-video"
                 className={cn(
-                  uploadSection === 'hero-carousel' && 'is-active',
+                  uploadSection === 'hero-video' && 'is-active',
+                )}
+              >
+                <Film className="h-4 w-4" />
+                首页视频
+              </Link>
+              <Link
+                to="/admin/upload/hero-image"
+                className={cn(
+                  uploadSection === 'hero-image' && 'is-active',
                 )}
               >
                 <Images className="h-4 w-4" />
-                Hero 轮播
+                首页图片
               </Link>
-            </nav>
-          )}
+              </nav>
+              )}
 
-          {adminSection === 'copy' && (
-            <nav className="admin-section-nav" aria-label="文案页面">
+              {adminSection === 'copy' && (
+              <nav className="admin-section-nav" aria-label="文案页面">
               <Link
                 to="/admin/copy/homepage"
                 className={cn(copySection === 'homepage' && 'is-active')}
@@ -3795,6 +4734,13 @@ const AdminPage: React.FC = () => {
                 个人档案
               </Link>
               <Link
+                to="/admin/copy/timeline"
+                className={cn(copySection === 'timeline' && 'is-active')}
+              >
+                <History className="h-4 w-4" />
+                时间历程
+              </Link>
+              <Link
                 to="/admin/copy/cooperation"
                 className={cn(
                   copySection === 'cooperation' && 'is-active',
@@ -3803,17 +4749,48 @@ const AdminPage: React.FC = () => {
                 <Handshake className="h-4 w-4" />
                 商业合作
               </Link>
-            </nav>
+              </nav>
+              )}
+            </>
           )}
 
-          {/* Tab content area with AnimatePresence for cross-fade */}
-          <div className="relative mt-8 sm:mt-10">
-            <AnimatePresence mode="wait">
+          {/* Route content: only the page matching the current URL is mounted. */}
+          <div
+            key={location.pathname}
+            className="admin-route-page relative mt-5 sm:mt-6"
+          >
               {adminSection === 'upload' &&
                 uploadSection &&
-                uploadSection !== 'hero-carousel' && (
-                <TabPanel active key={uploadSection} value="upload-media">
-                  <div className="admin-upload-zone">
+                uploadSection !== 'hero-video' &&
+                uploadSection !== 'hero-image' && (
+                <div key={uploadSection}>
+                  <div
+                    className={cn(
+                      'admin-upload-zone transition-colors',
+                      uploadZoneDragging && 'border-primary bg-primary/[0.04]',
+                    )}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setUploadZoneDragging(true);
+                    }}
+                    onDragLeave={() => setUploadZoneDragging(false)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setUploadZoneDragging(false);
+                      const file = event.dataTransfer.files?.[0];
+                      if (!file) return;
+                      const expectedType =
+                        uploadSection === 'video' ? 'video' : 'image';
+                      const validationError = validateFile(file, expectedType);
+                      if (validationError) {
+                        toast.error(validationError);
+                        return;
+                      }
+                      setInitialArtworkFile(file);
+                      setEditingArtwork(null);
+                      setArtworkDialogOpen(true);
+                    }}
+                  >
                     <span className="admin-upload-icon">
                       {uploadSection === 'video' ? (
                         <Film className="h-7 w-7" />
@@ -3828,13 +4805,14 @@ const AdminPage: React.FC = () => {
                     </h2>
                     <p>
                       {uploadSection === 'video'
-                        ? '支持 MP4、MOV、WebM，单个视频不超过 100 MB'
-                        : '支持 JPG、PNG、WebP、AVIF、GIF，单张图片不超过 20 MB'}
+                        ? '支持 MP4、MOV、WebM，单个视频不超过 100 MB；也可以直接拖拽到这里'
+                        : '支持 JPG、PNG、WebP、AVIF、GIF，单张图片不超过 20 MB；也可以直接拖拽到这里'}
                     </p>
                     <div className="mt-8 flex flex-wrap justify-center gap-4">
                       <Button
                         className="admin-primary-button min-w-36"
                         onClick={() => {
+                          setInitialArtworkFile(null);
                           setEditingArtwork(null);
                           setArtworkDialogOpen(true);
                         }}
@@ -3845,6 +4823,10 @@ const AdminPage: React.FC = () => {
                       <Button
                         variant="outline"
                         className="admin-secondary-button min-w-36"
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          setUploadZoneDragging(true);
+                        }}
                         onClick={() => setBatchDialogOpen(true)}
                       >
                         <Files className="h-4 w-4 mr-2" />
@@ -3884,9 +4866,9 @@ const AdminPage: React.FC = () => {
                   </Tabs>
 
                   {/* Sub tab content */}
-                  <div className="mt-6 relative">
-                    <AnimatePresence mode="wait">
-                      <TabPanel active={subTab === 'artworks'} value="artworks">
+                  <div className="relative mt-10">
+                      {subTab === 'artworks' && (
+                      <div className="admin-subpage">
                         {/* Toolbar */}
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                           <div>
@@ -3970,6 +4952,7 @@ const AdminPage: React.FC = () => {
                                 seriesMap={seriesMap}
                                 categoryMap={categoryMap}
                                 onEdit={(a) => {
+                                  setInitialArtworkFile(null);
                                   setEditingArtwork(a);
                                   setArtworkDialogOpen(true);
                                 }}
@@ -3980,9 +4963,11 @@ const AdminPage: React.FC = () => {
                             ))}
                           </div>
                         )}
-                      </TabPanel>
+                      </div>
+                      )}
 
-                      <TabPanel active={subTab === 'series'} value="series">
+                      {subTab === 'series' && (
+                      <div className="admin-subpage">
                         <div className="flex justify-between items-center mb-6">
                           <h2 className="font-display text-2xl">系列列表</h2>
                           <Button
@@ -4065,6 +5050,20 @@ const AdminPage: React.FC = () => {
                                 </div>
                                 <div className="flex gap-1 shrink-0">
                                   <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="mr-1 h-8 gap-1.5 px-2.5 text-xs"
+                                    onClick={() =>
+                                      setManagedCollection({
+                                        kind: 'series',
+                                        item: series,
+                                      })
+                                    }
+                                  >
+                                    <Images className="h-3.5 w-3.5" />
+                                    管理作品
+                                  </Button>
+                                  <Button
                                     size="icon"
                                     variant="ghost"
                                     onClick={() => {
@@ -4091,9 +5090,11 @@ const AdminPage: React.FC = () => {
                             ))}
                           </div>
                         )}
-                      </TabPanel>
+                      </div>
+                      )}
 
-                      <TabPanel active={subTab === 'categories'} value="categories">
+                      {subTab === 'categories' && (
+                      <div className="admin-subpage">
                         <div className="flex justify-between items-center mb-6">
                           <h2 className="font-display text-2xl">分类列表</h2>
                           <Button
@@ -4178,6 +5179,20 @@ const AdminPage: React.FC = () => {
                                         </div>
                                         <div className="flex gap-1 shrink-0">
                                           <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="mr-1 h-8 gap-1.5 px-2.5 text-xs"
+                                            onClick={() =>
+                                              setManagedCollection({
+                                                kind: 'category',
+                                                item: category,
+                                              })
+                                            }
+                                          >
+                                            <Images className="h-3.5 w-3.5" />
+                                            管理作品
+                                          </Button>
+                                          <Button
                                             size="icon"
                                             variant="ghost"
                                             onClick={() => {
@@ -4211,45 +5226,57 @@ const AdminPage: React.FC = () => {
                             })}
                           </div>
                         )}
-                      </TabPanel>
-                    </AnimatePresence>
+                      </div>
+                      )}
                   </div>
-                </TabPanel>
+                </div>
               )}
 
-              <TabPanel active={adminSection === 'settings'} value="settings">
+              {adminSection === 'settings' && (
+              <div>
                 <div className="admin-content-panel space-y-16">
                   <SiteSettingsPanel />
                   <StorageSettingsPanel />
                   <PasswordSettingsPanel />
                 </div>
-              </TabPanel>
+              </div>
+              )}
 
-              <TabPanel
-                active={
-                  uploadSection === 'hero-carousel'
-                }
-                value="upload-hero"
-              >
-                <div className="admin-content-panel">
-                  <HeroCarouselPanel />
+              {(uploadSection === 'hero-video' ||
+                uploadSection === 'hero-image') && (
+              <div>
+                <div className="admin-content-panel admin-hero-upload-page">
+                  <HeroCarouselPanel
+                    key={uploadSection}
+                    mediaType={
+                      uploadSection === 'hero-video' ? 'video' : 'image'
+                    }
+                  />
                 </div>
-              </TabPanel>
+              </div>
+              )}
 
-              <TabPanel active={adminSection === 'copy'} value="copy">
+              {adminSection === 'copy' && (
+              <div>
                 {copySection === 'homepage' && <HomepageCopyPanel />}
                 {copySection === 'profile' && <ProfileCopyPanel />}
+                {copySection === 'timeline' && <TimelineCopyPanel />}
                 {copySection === 'cooperation' && <CooperationPanel />}
-              </TabPanel>
-            </AnimatePresence>
+              </div>
+              )}
           </div>
         </div>
 
         {/* Artwork dialog */}
         <ArtworkDialog
           open={artworkDialogOpen}
-          onOpenChange={setArtworkDialogOpen}
+          onOpenChange={(open) => {
+            setArtworkDialogOpen(open);
+            if (!open) setInitialArtworkFile(null);
+          }}
           editItem={editingArtwork}
+          initialFile={initialArtworkFile}
+          mediaType={uploadSection === 'video' ? 'video' : 'image'}
           seriesList={seriesList}
           categoryList={categoryList}
           onCreate={handleCreateArtwork}
@@ -4289,6 +5316,18 @@ const AdminPage: React.FC = () => {
           onSubmit={
             editingCategory ? handleUpdateCategory : handleCreateCategory
           }
+        />
+
+        <CollectionArtworkManager
+          selection={managedCollection}
+          artworks={managerArtworks}
+          seriesMap={managerSeriesMap}
+          categoryMap={managerCategoryMap}
+          loading={managerArtworksLoading}
+          onOpenChange={(open) => {
+            if (!open) setManagedCollection(null);
+          }}
+          onAssign={handleAssignCollectionArtworks}
         />
 
         {/* Delete confirm dialog */}

@@ -1,14 +1,21 @@
-<svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <mask id="m" maskUnits="userSpaceOnUse">
-      <rect width="64" height="64" fill="white"/>
-      <circle cx="32" cy="32" r="6" fill="black"/>
-      <path d="M 32.00 6.00 Q 42.95 22.81 37.98 32.52" stroke="black" stroke-width="2" stroke-linecap="round" fill="none"/>
-      <path d="M 56.73 23.97 Q 44.13 39.58 33.35 37.85" stroke="black" stroke-width="2" stroke-linecap="round" fill="none"/>
-      <path d="M 47.28 53.03 Q 28.54 45.88 26.86 35.09" stroke="black" stroke-width="2" stroke-linecap="round" fill="none"/>
-      <path d="M 16.72 53.03 Q 17.73 33.00 27.47 28.06" stroke="black" stroke-width="2" stroke-linecap="round" fill="none"/>
-      <path d="M 7.27 23.97 Q 26.64 18.74 34.34 26.48" stroke="black" stroke-width="2" stroke-linecap="round" fill="none"/>
-    </mask>
-  </defs>
-  <circle cx="32" cy="32" r="26" fill="#dfb042" mask="url(#m)"/>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="64"
+  height="64"
+  viewBox="0 0 64 64"
+  fill="none"
+  shape-rendering="geometricPrecision"
+>
+  <path
+    d="M6 22C6 17.6 9.6 14 14 14H21L27 7H38L44 14H50C54.4 14 58 17.6 58 22V49C58 53.4 54.4 57 50 57H14C9.6 57 6 53.4 6 49V22Z"
+    fill="#DAB04E"
+  />
+  <circle
+    cx="32"
+    cy="36"
+    r="10"
+    stroke="white"
+    stroke-width="3.4"
+  />
+  <circle cx="50.5" cy="23" r="2.4" fill="white" />
 </svg>

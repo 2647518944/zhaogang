@@ -1,3 +1,5 @@
+import { notifyPortfolioUpdated } from '@client/src/lib/portfolio-sync';
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(
   /\/+$/,
   '',
@@ -95,6 +97,10 @@ async function request<T>(
         ? data.message
         : `请求失败（HTTP ${response.status}）`;
     throw new ApiHttpError(response.status, data, message);
+  }
+
+  if (method !== 'GET' && path.startsWith('/api/admin/')) {
+    notifyPortfolioUpdated();
   }
 
   return { data: data as T, status: response.status };

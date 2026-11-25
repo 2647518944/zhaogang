@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, X, Info } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { cn } from '@client/src/lib/utils';
-import { Image } from '@client/src/components/ui/image';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import {
   formatDuration,
@@ -205,11 +205,11 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
   }) => {
     if (value === undefined || value === null || value === '') return null;
     return (
-      <div className="flex items-start justify-between gap-6 py-2 border-b border-white/5 last:border-b-0">
-        <span className="text-xs text-white/40 whitespace-nowrap shrink-0">
+      <div className="flex items-start justify-between gap-6 border-b border-border py-2 last:border-b-0">
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
           {label}
         </span>
-        <span className="text-sm text-white/90 text-right tnum break-words">
+        <span className="tnum break-words text-right text-sm text-foreground">
           {typeof value === 'number' ? String(value) : value}
         </span>
       </div>
@@ -218,7 +218,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
   const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <div className="mt-5 mb-1">
-      <span className="text-[10px] font-medium tracking-[0.2em] text-white/30 uppercase">
+      <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
         {children}
       </span>
     </div>
@@ -229,32 +229,38 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
       <div className="flex-1 overflow-y-auto">
         <div className="pb-3">
           {artwork?.quality && (
-            <span className="inline-flex rounded-sm bg-white/10 px-2 py-0.5 text-[11px] font-medium tracking-wider text-white">
+            <span className="inline-flex rounded-sm bg-foreground/10 px-2 py-0.5 text-[11px] font-medium tracking-wider text-foreground">
               {artwork.quality}
             </span>
           )}
         </div>
-        <h2 className="font-display text-2xl font-light text-white leading-tight">
+        <h2 className="font-display text-2xl font-light leading-tight text-foreground">
           {currentImage?.alt || ''}
         </h2>
-        {artwork?.description && (
-          <p className="mt-3 text-sm text-white/60 leading-relaxed">
-            {artwork.description}
+        {(artwork?.description || currentImage?.caption) && (
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {artwork?.description || currentImage?.caption}
           </p>
         )}
 
         <SectionTitle>基本信息</SectionTitle>
-        <InfoRow
-          label="分辨率"
-          value={
-            artwork?.width && artwork?.height
-              ? `${artwork.width} × ${artwork.height}`
-              : null
-          }
-        />
-        <InfoRow label="文件大小" value={formatFileSize(artwork?.fileSize)} />
-        <InfoRow label="拍摄日期" value={artwork?.takenAt || null} />
-        <InfoRow label="拍摄地点" value={artwork?.location || null} />
+        {artwork ? (
+          <>
+            <InfoRow
+              label="分辨率"
+              value={
+                artwork.width && artwork.height
+                  ? `${artwork.width} × ${artwork.height}`
+                  : null
+              }
+            />
+            <InfoRow label="文件大小" value={formatFileSize(artwork.fileSize)} />
+            <InfoRow label="拍摄日期" value={artwork.takenAt || null} />
+            <InfoRow label="拍摄地点" value={artwork.location || null} />
+          </>
+        ) : (
+          <InfoRow label="作品说明" value={currentImage?.caption || '暂无更多信息'} />
+        )}
 
         {isVideo && (
           <>
@@ -282,7 +288,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
           </>
         )}
 
-        {!isVideo && (
+        {artwork && !isVideo && (
           <>
             <SectionTitle>拍摄参数</SectionTitle>
             <InfoRow label="相机型号" value={artwork?.cameraModel} />
@@ -305,10 +311,10 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
         )}
       </div>
 
-      <div className="pt-4 border-t border-white/10 mt-2">
+      <div className="mt-2 border-t border-border pt-4">
         <Button
           variant="outline"
-          className="w-full border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+          className="w-full border-foreground/20 bg-foreground/5 text-foreground hover:bg-foreground/10 hover:text-foreground"
           onClick={handleDownload}
           disabled={downloading}
         >
@@ -323,7 +329,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
     </div>
   );
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {isOpen && currentImage && (
         <motion.div
@@ -331,16 +337,24 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm"
-              onClick={onClose}
+          className="photo-lightbox fixed inset-0 z-[100] overflow-hidden"
+          onClick={onClose}
           role="dialog"
           aria-modal="true"
           aria-label={currentImage.alt}
+          data-native-cursor="true"
         >
+          <div
+            className="pointer-events-none absolute inset-[-5rem] scale-110 bg-cover bg-center opacity-35 blur-3xl"
+            style={{ backgroundImage: `url("${currentImage.src}")` }}
+            aria-hidden="true"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-background/45 backdrop-blur-xl" />
+
           <div className="absolute left-4 top-4 z-30 md:left-6 md:top-6">
             <Button
               variant="ghost"
-              className="h-10 gap-2 rounded-full bg-black/50 px-4 text-white shadow-lg backdrop-blur-sm hover:bg-black/70 hover:text-white md:h-11 md:px-5"
+              className="h-10 gap-2 rounded-full bg-background/55 px-4 text-foreground shadow-lg backdrop-blur-md hover:bg-background/80 hover:text-foreground md:h-11 md:px-5"
               onClick={(e) => {
                 e.stopPropagation();
                 onClose();
@@ -353,11 +367,11 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
           </div>
 
           <div className="absolute right-4 top-4 z-30 flex items-center gap-2 md:right-6 md:top-6">
-            {artwork && (
+            {currentImage && (
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-10 w-10 rounded-full bg-black/40 text-white/90 shadow-sm backdrop-blur-sm hover:bg-black/60 hover:text-white md:hidden"
+                className="h-10 w-10 rounded-full bg-background/55 text-foreground shadow-sm backdrop-blur-md hover:bg-background/80 hover:text-foreground md:hidden"
                 onClick={(e) => {
                   e.stopPropagation();
                   setInfoOpen((prev) => !prev);
@@ -367,35 +381,6 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 <Info size={20} strokeWidth={1.5} />
               </Button>
             )}
-            <Button
-              size="icon"
-              variant="ghost"
-              className="hidden h-10 w-10 rounded-full bg-black/40 text-white/90 shadow-sm backdrop-blur-sm hover:bg-black/60 hover:text-white md:flex md:h-10 md:w-10"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDownload();
-              }}
-              disabled={downloading}
-              aria-label={downloading ? '下载中' : '下载原图'}
-            >
-              {downloading ? (
-                    <ShutterSpinner size={20} className="animate-spin text-primary-tint" />
-              ) : (
-                <Download size={20} strokeWidth={1.5} />
-              )}
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-10 w-10 rounded-full bg-black/50 text-white shadow-lg backdrop-blur-sm hover:bg-black/70 hover:text-white md:h-11 md:w-11"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
-                }}
-                aria-label="关闭大图预览"
-            >
-              <X size={22} strokeWidth={2} />
-            </Button>
           </div>
 
           <div className="flex h-full w-full md:flex-row">
@@ -405,7 +390,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="absolute left-2 top-1/2 z-30 -translate-y-1/2 text-white/70 hover:bg-white/10 hover:text-white md:left-4"
+                    className="absolute left-2 top-1/2 z-30 -translate-y-1/2 text-foreground/65 hover:bg-foreground/10 hover:text-foreground md:left-4"
                     onClick={(e) => {
                       e.stopPropagation();
                       goPrev();
@@ -417,7 +402,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="absolute right-2 top-1/2 z-30 -translate-y-1/2 text-white/70 hover:bg-white/10 hover:text-white md:right-4"
+                    className="absolute right-2 top-1/2 z-30 -translate-y-1/2 text-foreground/65 hover:bg-foreground/10 hover:text-foreground md:right-4"
                     onClick={(e) => {
                       e.stopPropagation();
                       goNext();
@@ -434,7 +419,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                 exit={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
                 transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="relative flex h-full w-full max-h-screen max-w-full items-center justify-center p-4 md:p-12 md:pr-0"
+                className="relative flex h-full w-full max-h-screen max-w-full items-center justify-center p-2 md:p-3"
                 onClick={(e) => e.stopPropagation()}
                 onWheel={handleWheel}
                 onMouseMove={handleMouseMove}
@@ -447,7 +432,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                   </div>
                 )}
                 <div
-                  className="relative flex items-center justify-center"
+                  className="relative flex h-full w-full items-center justify-center"
                   style={{
                     transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
                     transformOrigin: 'center center',
@@ -464,20 +449,19 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                       autoPlay
                       playsInline
                       className={cn(
-                        'max-h-[85vh] max-w-full shadow-2xl transition-opacity duration-300 ease-out',
+                        'h-full w-full object-contain transition-opacity duration-300 ease-out',
                         loaded ? 'opacity-100' : 'opacity-0',
                       )}
                       onLoadedData={() => setLoaded(true)}
                     />
                   ) : (
-                    <Image
+                    <img
                       key={currentImage.src}
                       src={currentImage.src}
                       alt={currentImage.alt}
-                      quality={100}
                       onLoad={() => setLoaded(true)}
                       className={cn(
-                        'max-h-[85vh] max-w-full select-none object-contain shadow-2xl transition-opacity duration-300 ease-out',
+                        'h-[78%] w-[92%] select-none object-contain transition-opacity duration-300 ease-out md:h-[84%] md:w-[88%]',
                         loaded ? 'opacity-100' : 'opacity-0',
                         scale > MIN_SCALE ? 'cursor-grab' : 'cursor-zoom-in',
                         isDragging && 'cursor-grabbing',
@@ -489,39 +473,39 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
               </motion.figure>
 
               {images.length > 1 && (
-                <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 text-xs text-white/50 tnum md:hidden">
+                <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 text-xs text-foreground/50 tnum md:hidden">
                   {(index ?? 0) + 1} / {images.length}
                 </div>
               )}
 
               {scale > MIN_SCALE && (
-                <div className="pointer-events-none absolute bottom-4 right-4 text-xs text-white/50 tnum">
+                <div className="pointer-events-none absolute bottom-4 right-4 text-xs text-foreground/50 tnum">
                   {Math.round(scale * 100)}%
                 </div>
               )}
             </div>
 
-            {artwork && (
-              <div
-                className="hidden md:flex relative z-30 w-72 lg:w-80 flex-col border-l border-white/10 bg-black/40 p-6 backdrop-blur-md"
+            {currentImage && (
+              <aside
+                className="hidden w-[23rem] shrink-0 flex-col border-l border-border bg-background/78 p-6 backdrop-blur-xl md:flex lg:w-[26rem]"
                 onClick={(e) => e.stopPropagation()}
               >
                 <PanelContent />
-              </div>
+              </aside>
             )}
           </div>
 
           <AnimatePresence>
-            {infoOpen && artwork && (
+            {infoOpen && currentImage && (
               <motion.div
                 initial={{ y: '100%' }}
                 animate={{ y: 0 }}
                 exit={{ y: '100%' }}
                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                className="md:hidden fixed inset-x-0 bottom-0 z-30 max-h-[70vh] overflow-hidden rounded-t-2xl bg-black/85 backdrop-blur-md"
+                className="fixed inset-x-0 bottom-0 z-30 max-h-[70vh] overflow-hidden rounded-t-2xl border-t border-border bg-background/95 text-foreground shadow-2xl backdrop-blur-xl md:hidden"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="mx-auto mt-2 h-1 w-12 rounded-full bg-white/30" />
+                <div className="mx-auto mt-2 h-1 w-12 rounded-full bg-foreground/25" />
                 <div className="px-5 py-4">
                   <PanelContent />
                 </div>
@@ -530,7 +514,8 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
           </AnimatePresence>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };
 

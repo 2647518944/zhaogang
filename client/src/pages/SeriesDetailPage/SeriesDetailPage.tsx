@@ -109,7 +109,7 @@ const SeriesDetailPage: React.FC = () => {
 
       {/* Header */}
       <header className="mb-16 md:mb-24">
-        <h1 className="text-balance font-display text-4xl leading-[1.08] tracking-tight text-foreground sm:text-5xl md:text-7xl lg:text-8xl">
+        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl lg:text-7xl">
           {series.titleEn}
         </h1>
         <div className="mt-4 flex flex-wrap items-center gap-4 text-muted-foreground md:mt-6">

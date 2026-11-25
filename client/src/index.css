@@ -39,6 +39,38 @@ body {
     );
 }
 
+body:not(.admin-theme) {
+  --page-title-size: clamp(2rem, 4.1vw, 4.5rem);
+  --section-title-size: clamp(1.5rem, 2.8vw, 3rem);
+  --font-sans:
+    'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Hiragino Sans GB',
+    sans-serif;
+  --font-mono:
+    'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Hiragino Sans GB',
+    sans-serif;
+  --font-number:
+    'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Hiragino Sans GB',
+    sans-serif;
+  font-family: var(--font-sans);
+}
+
+body:not(.admin-theme) main h1 {
+  font-size: var(--page-title-size);
+  line-height: 1.08;
+}
+
+body:not(.admin-theme) main h2.font-display {
+  font-size: var(--section-title-size);
+  line-height: 1.15;
+}
+
+body:not(.admin-theme) button,
+body:not(.admin-theme) input,
+body:not(.admin-theme) select,
+body:not(.admin-theme) textarea {
+  font-family: inherit;
+}
+
 body::before {
   content: '';
   position: fixed;
@@ -322,11 +354,10 @@ body::before {
 }
 
 .nav-top {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--background) 82%, transparent),
-    transparent
-  );
+  background: hsl(0 0% 0%);
+  backdrop-filter: none;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 
 .site-nav > ul a,
@@ -354,8 +385,76 @@ body::before {
   transform-origin: left;
 }
 
+.site-nav > ul a[aria-current='page']::after,
+.site-nav > ul button[aria-current='page']::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
 .hero-stage {
   isolation: isolate;
+}
+
+.video-hero-stage {
+  isolation: isolate;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+.video-hero-stage video {
+  filter: saturate(0.82) contrast(1.04) brightness(0.82);
+}
+
+.video-hero-frame {
+  position: absolute;
+  inset: clamp(14px, 2vw, 24px);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.video-hero-frame i {
+  position: absolute;
+  width: clamp(28px, 4vw, 52px);
+  height: clamp(28px, 4vw, 52px);
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  border-style: solid;
+}
+
+.video-hero-frame i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 1px 0 0 1px;
+}
+
+.video-hero-frame i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 1px 1px 0 0;
+}
+
+.video-hero-frame i:nth-child(3) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 1px 1px 0;
+}
+
+.video-hero-frame i:nth-child(4) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 1px 1px;
+}
+
+.image-showcase-stage {
+  isolation: isolate;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--foreground) 8%, transparent);
+  background:
+    radial-gradient(
+      ellipse at 50% 52%,
+      color-mix(in srgb, var(--primary) 4%, transparent),
+      transparent 58%
+    ),
+    var(--background);
 }
 
 .hero-ambient {
@@ -910,6 +1009,13 @@ body::before {
     color-mix(in srgb, var(--card) 48%, var(--background));
 }
 
+.stats-stage,
+.stats-stage * {
+  font-family:
+    'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Hiragino Sans GB',
+    sans-serif !important;
+}
+
 .stats-stage::before,
 .stats-stage::after {
   content: '';
@@ -986,6 +1092,140 @@ body.admin-theme .admin-topbar {
     color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
+body.admin-theme .admin-landing {
+  display: flex;
+  min-height: calc(100vh - 150px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(3rem, 8vh, 7rem) 0;
+}
+
+body.admin-theme .admin-landing-heading {
+  max-width: 46rem;
+  text-align: center;
+}
+
+body.admin-theme .admin-landing-heading h1 {
+  margin-top: 1.1rem;
+  color: var(--foreground);
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+body.admin-theme .admin-landing-heading > p:last-child {
+  margin-top: 0.8rem;
+  color: var(--muted-foreground);
+  font-size: 0.95rem;
+}
+
+body.admin-theme .admin-landing-grid {
+  display: grid;
+  width: min(100%, 1120px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+body.admin-theme .admin-landing-card {
+  position: relative;
+  display: flex;
+  min-height: 260px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 2rem;
+  overflow: hidden;
+  border: 1px solid hsl(0 0% 22%);
+  border-radius: 10px;
+  background:
+    linear-gradient(145deg, hsl(0 0% 13%), hsl(0 0% 9%));
+  color: var(--foreground);
+  transition:
+    transform 0.3s ease,
+    border-color 0.3s ease,
+    background 0.3s ease;
+}
+
+body.admin-theme .admin-landing-card:hover {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+  background:
+    linear-gradient(145deg, hsl(0 0% 16%), hsl(0 0% 10%));
+}
+
+body.admin-theme .admin-landing-card > svg {
+  position: absolute;
+  top: 2rem;
+  left: 2rem;
+  color: var(--primary);
+}
+
+body.admin-theme .admin-landing-index {
+  position: absolute;
+  top: 1.8rem;
+  right: 1.8rem;
+  color: hsl(0 0% 38%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+
+body.admin-theme .admin-landing-card h2 {
+  font-size: 1.55rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+body.admin-theme .admin-landing-card p {
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+body.admin-theme .admin-card-action {
+  margin-top: 1.5rem;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+body.admin-theme .admin-subpage-heading {
+  display: grid;
+  width: min(100%, 820px);
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 1rem;
+  margin: clamp(1.25rem, 3vw, 2rem) auto 0;
+}
+
+body.admin-theme .admin-subpage-heading > div {
+  text-align: center;
+}
+
+body.admin-theme .admin-subpage-heading h1 {
+  margin-top: 0.45rem;
+  color: var(--foreground);
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+body.admin-theme .admin-back-link {
+  justify-self: start;
+  padding-bottom: 0.35rem;
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+  transition: color 0.2s ease;
+}
+
+body.admin-theme .admin-back-link:hover {
+  color: var(--primary);
+}
+
 body.admin-theme .admin-hero-heading {
   padding: clamp(3rem, 7vw, 5.5rem) 0 2.5rem;
   text-align: center;
@@ -1024,19 +1264,19 @@ body.admin-theme .admin-section-nav {
   width: 100%;
   max-width: 820px;
   justify-content: center;
-  gap: clamp(1.5rem, 5vw, 4.5rem);
-  margin: clamp(2.2rem, 5vw, 3.4rem) auto 0;
+  gap: clamp(1.1rem, 4vw, 3.5rem);
+  margin: clamp(1rem, 2.5vw, 1.6rem) auto 0;
   border-bottom: 1px solid var(--border);
 }
 
 body.admin-theme .admin-section-nav a {
   display: inline-flex;
-  height: 3.5rem;
+  height: 2.65rem;
   align-items: center;
   gap: 0.55rem;
   border-bottom: 2px solid transparent;
   color: var(--muted-foreground);
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-weight: 500;
   transition:
     color 0.25s ease,
@@ -1051,12 +1291,12 @@ body.admin-theme .admin-section-nav a.is-active {
 
 body.admin-theme .admin-upload-zone {
   display: flex;
-  min-height: clamp(22rem, 42vh, 30rem);
+  min-height: clamp(15rem, 30vh, 20rem);
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 2.5rem;
-  padding: clamp(2.5rem, 6vw, 5rem) 1.5rem;
+  margin: 0 auto 1.5rem;
+  padding: clamp(1.5rem, 3.5vw, 2.5rem) 1.5rem;
   border: 1px solid
     color-mix(in srgb, var(--foreground) 12%, transparent);
   border-radius: 10px;
@@ -1069,25 +1309,25 @@ body.admin-theme .admin-upload-zone {
 }
 
 body.admin-theme .admin-upload-zone h2 {
-  margin-top: 1.25rem;
+  margin-top: 0.8rem;
   color: var(--foreground);
-  font-size: clamp(1.25rem, 2.3vw, 1.75rem);
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 
 body.admin-theme .admin-upload-zone p {
   max-width: 42rem;
-  margin-top: 0.75rem;
+  margin-top: 0.5rem;
   color: hsl(0 0% 72%);
-  font-size: 0.95rem;
-  line-height: 1.8;
+  font-size: 0.88rem;
+  line-height: 1.6;
 }
 
 body.admin-theme .admin-upload-icon {
   display: flex;
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
@@ -1122,6 +1362,10 @@ body.admin-theme .admin-content-panel {
   box-shadow: 0 24px 70px hsl(0 0% 0% / 0.24);
 }
 
+body.admin-theme .admin-hero-upload-page {
+  padding: clamp(1rem, 2.4vw, 1.75rem);
+}
+
 body.admin-theme .admin-form-section {
   padding-bottom: 2.5rem;
   border-bottom: 1px solid var(--border);
@@ -1129,6 +1373,22 @@ body.admin-theme .admin-form-section {
 
 body.admin-theme .admin-form-section:last-of-type {
   border-bottom: 0;
+}
+
+body.admin-theme .admin-route-page,
+body.admin-theme .admin-subpage {
+  animation: adminPageIn 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes adminPageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 body.admin-theme .admin-page input,
@@ -1154,6 +1414,31 @@ body.admin-theme [data-slot='alert-dialog-content'] {
   border-color: hsl(0 0% 25%);
   background: hsl(0 0% 11%);
   color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.admin-theme .admin-route-page,
+  body.admin-theme .admin-subpage {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  body.admin-theme .admin-landing-grid {
+    grid-template-columns: 1fr;
+    max-width: 34rem;
+  }
+
+  body.admin-theme .admin-landing-card {
+    min-height: 185px;
+  }
+
+  body.admin-theme .admin-subpage-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+  }
 }
 
 .lucide {
@@ -1206,8 +1491,8 @@ body.admin-theme [data-slot='alert-dialog-content'] {
 
 /* 导航栏滚动过渡效果 */
 .nav-scrolled {
-  background-color: hsl(0 0% 5% / 0.88);
-  backdrop-filter: blur(10px);
+  background-color: hsl(0 0% 0%);
+  backdrop-filter: none;
   border-bottom: 1px solid hsl(0 0% 14%);
 }
 
@@ -1252,4 +1537,10 @@ body.admin-theme [data-slot='alert-dialog-content'] {
 .lightbox-backdrop {
   background: hsl(0 0% 0% / 0.95);
   backdrop-filter: blur(6px);
+}
+
+.photo-lightbox {
+  isolation: isolate;
+  color: var(--foreground);
+  background: var(--background);
 }

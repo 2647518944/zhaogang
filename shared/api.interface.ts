@@ -127,6 +127,18 @@ export interface UpdateArtworkRequest {
   cameraPositionDesc?: string | null;
 }
 
+export interface BulkAssignArtworksRequest {
+  ids: string[];
+  targetType: 'series' | 'category';
+  targetId: string | null;
+}
+
+export interface BulkAssignArtworksResponse {
+  updated: number;
+  targetType: 'series' | 'category';
+  targetId: string | null;
+}
+
 export interface CreateSeriesRequest {
   titleZh: string;
   titleEn: string;

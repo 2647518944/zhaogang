@@ -922,6 +922,92 @@ async function adminApi(
     });
   }
 
+  if (
+    pathname === '/api/admin/artworks/assign' &&
+    method === 'POST'
+  ) {
+    const body = await readJson(request);
+    const rawIds = body.ids;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      throw new HttpError(400, '请选择要调整的作品');
+    }
+    if (rawIds.length > 500) {
+      throw new HttpError(400, '单次最多调整 500 个作品');
+    }
+
+    const ids = Array.from(
+      new Set(
+        rawIds.map((id) => {
+          if (typeof id !== 'string' || !id.trim()) {
+            throw new HttpError(400, '作品 ID 格式错误');
+          }
+          return id.trim();
+        }),
+      ),
+    );
+    const targetType = body.targetType;
+    if (targetType !== 'series' && targetType !== 'category') {
+      throw new HttpError(400, '归类目标类型错误');
+    }
+    const targetId = nullableString(body, 'targetId', 100) ?? null;
+
+    let targetMediaType: MediaType | null = null;
+    if (targetId) {
+      const table = targetType === 'series' ? 'series' : 'categories';
+      const target = await env.DB.prepare(`
+        SELECT media_type
+        FROM ${table}
+        WHERE id = ?
+        LIMIT 1
+      `)
+        .bind(targetId)
+        .first<{ media_type: MediaType }>();
+      if (!target) {
+        throw new HttpError(404, '归类目标不存在');
+      }
+      targetMediaType = target.media_type;
+    }
+
+    const placeholders = ids.map(() => '?').join(', ');
+    const rows = await env.DB.prepare(`
+      SELECT id, media_type
+      FROM artworks
+      WHERE id IN (${placeholders})
+    `)
+      .bind(...ids)
+      .all<{ id: string; media_type: MediaType }>();
+    const found = rows.results ?? [];
+    if (found.length !== ids.length) {
+      throw new HttpError(404, '部分作品不存在，请刷新后重试');
+    }
+    const artworkMediaTypes = new Set(
+      found.map((row) => row.media_type),
+    );
+    if (artworkMediaTypes.size !== 1) {
+      throw new HttpError(400, '不能同时归类图片和视频作品');
+    }
+    const artworkMediaType = found[0].media_type;
+    if (targetMediaType && targetMediaType !== artworkMediaType) {
+      throw new HttpError(400, '作品与归类目标的媒体类型不一致');
+    }
+
+    const column =
+      targetType === 'series' ? 'series_id' : 'category_id';
+    const result = await env.DB.prepare(`
+      UPDATE artworks
+      SET ${column} = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id IN (${placeholders})
+    `)
+      .bind(targetId, ...ids)
+      .run();
+
+    return ok({
+      updated: result.meta.changes ?? ids.length,
+      targetType,
+      targetId,
+    });
+  }
+
   const artworkMatch = pathname.match(
     /^\/api\/admin\/artworks\/([^/]+)$/,
   );

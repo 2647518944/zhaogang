@@ -1,5 +1,9 @@
 import React, { useMemo, useRef } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,6 +43,8 @@ const VideosPage: React.FC = () => {
   } = useQuery({
     queryKey: ['categories', 'video'],
     queryFn: () => portfolio.getCategoryList('video'),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const categories: Category[] = categoriesData?.items ?? [];
@@ -79,6 +85,9 @@ const VideosPage: React.FC = () => {
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined as string | undefined,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
   });
 
   const allArtworks: Artwork[] = data?.pages.flatMap((page) => page.items) ?? [];
@@ -112,7 +121,7 @@ const VideosPage: React.FC = () => {
         <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
           视频作品
         </p>
-        <h1 className="text-balance font-display text-4xl leading-[1.08] tracking-tight text-foreground sm:text-5xl md:text-7xl">
+        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
           {selectedCategory ? selectedCategory.nameZh : '全部作品'}
         </h1>
         {selectedCategory?.description ? (

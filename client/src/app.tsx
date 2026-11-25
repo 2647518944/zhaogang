@@ -1,3 +1,4 @@
+/* eslint-disable @lark-apaas/require-app-container -- Standalone Aliyun deployment owns its QueryClient and router shell. */
 import React, { lazy, useEffect } from 'react';
 import {
   Route,
@@ -8,7 +9,6 @@ import {
 import Layout from './components/Layout';
 import HomePage from './pages/HomePage/HomePage';
 import AdminGuard from './components/AdminGuard';
-import { usePageTransitionSound } from '@client/src/hooks/useShutterSound';
 
 const SeriesDetailPage = lazy(
   () => import('./pages/SeriesDetailPage/SeriesDetailPage'),
@@ -28,6 +28,9 @@ const AboutPage = lazy(
 const CooperationPage = lazy(
   () => import('./pages/CooperationPage/CooperationPage'),
 );
+const JourneyPage = lazy(
+  () => import('./pages/JourneyPage/JourneyPage'),
+);
 const NotFound = lazy(() => import('./pages/NotFound/NotFound'));
 
 const AdminPage = lazy(
@@ -45,7 +48,6 @@ const RouteFallback = () => (
 
 const RoutesComponent = () => {
   const location = useLocation();
-  usePageTransitionSound(`${location.pathname}${location.search}`);
 
   useEffect(() => {
     const path = location.pathname;
@@ -79,6 +81,11 @@ const RoutesComponent = () => {
                     title: '商业合作 | 鹿野摄影',
                     description: '摄影、品牌影像与旅拍合作联系。',
                   }
+              : path === '/journey'
+                ? {
+                    title: '时间历程 | 鹿野摄影',
+                    description: '浏览鹿野的摄影经历、荣誉与展览时间线。',
+                  }
                 : path.startsWith('/admin')
                   ? {
                       title: '作品管理 | 鹿野摄影',
@@ -105,6 +112,7 @@ const RoutesComponent = () => {
           <Route path="works/photos" element={<PhotosPage />} />
           <Route path="works/videos" element={<VideosPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="journey" element={<JourneyPage />} />
           <Route path="cooperation" element={<CooperationPage />} />
           <Route path="admin/login" element={<AdminLoginPage />} />
           <Route

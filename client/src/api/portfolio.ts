@@ -1,6 +1,8 @@
 import { apiClient as axiosForBackend } from './http';
 import type {
   Artwork,
+  BulkAssignArtworksRequest,
+  BulkAssignArtworksResponse,
   Category,
   CreateArtworkRequest,
   CreateCategoryRequest,
@@ -123,6 +125,13 @@ export const updateArtwork = (
 ): Promise<Artwork> =>
   axiosForBackend
     .patch(`${API_PREFIX}/admin/artworks/${id}`, body)
+    .then((r) => r.data.data);
+
+export const assignArtworks = (
+  body: BulkAssignArtworksRequest,
+): Promise<BulkAssignArtworksResponse> =>
+  axiosForBackend
+    .post(`${API_PREFIX}/admin/artworks/assign`, body)
     .then((r) => r.data.data);
 
 export const deleteArtwork = (id: string): Promise<{ id: string }> =>

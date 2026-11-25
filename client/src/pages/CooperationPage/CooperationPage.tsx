@@ -32,19 +32,26 @@ const CooperationPage: React.FC = () => {
 
   const scopeItems = parseLines(copy.cooperationScope);
   const processItems = parseLines(copy.cooperationProcess);
-  const hasContact = copy.cooperationEmail || copy.cooperationWechat || copy.cooperationPhone;
+  const hasContact =
+    copy.cooperationEmail.trim() ||
+    copy.cooperationWechat.trim() ||
+    copy.cooperationPhone.trim();
 
   logger.info('[CooperationPage] loaded');
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
-        <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
-          {copy.cooperationEyebrow || '商业合作'}
-        </p>
-        <h1 className="text-balance font-display text-4xl leading-[1.1] tracking-tight text-foreground sm:text-5xl md:text-7xl">
-          {copy.cooperationTitle || '以光为媒，共赴创作'}
-        </h1>
+        {copy.cooperationEyebrow.trim() && (
+          <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
+            {copy.cooperationEyebrow}
+          </p>
+        )}
+        {copy.cooperationTitle.trim() && (
+          <h1 className="text-balance font-display text-3xl leading-[1.1] tracking-tight text-foreground sm:text-4xl md:text-6xl">
+            {copy.cooperationTitle}
+          </h1>
+        )}
       </header>
 
       <div className="grid gap-12 md:grid-cols-3 md:gap-8">

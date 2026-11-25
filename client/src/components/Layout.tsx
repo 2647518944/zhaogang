@@ -2,62 +2,32 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X, Instagram, Mail, ChevronDown } from 'lucide-react';
+import { Menu, X, Mail, ChevronDown } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
-import CameraCursor from '@client/src/components/CameraCursor';
-import ShutterLogo from '@client/src/components/ShutterLogo';
-import signatureImg from '@client/src/assets/signature.png';
+import brandLogo from '@client/src/assets/brand-logo-gold.svg';
 import * as portfolio from '@client/src/api/portfolio';
 import { UniversalLink } from '@client/src/components/UniversalLink';
-import { Image } from '@client/src/components/ui/image';
-import type { Category } from '@shared/api.interface';
+
+const primaryNavItems = [
+  { label: '图片', to: '/works/photos' },
+  { label: '视频', to: '/works/videos' },
+  { label: '历程', to: '/journey' },
+  { label: '个人档案', to: '/about' },
+  { label: '商业合作', to: '/cooperation' },
+] as const;
 
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const isMobile = useIsMobile();
   const navigate = useNavigate();
+  const location = useLocation();
   const logoBtnRef = useRef<HTMLButtonElement>(null);
 
-  const { data: homepageCopy } = useQuery({
-    queryKey: ['homepage-copy'],
-    queryFn: portfolio.getHomepageCopy,
-    staleTime: 60_000,
-  });
-  const { data: imageCategoriesData } = useQuery({
-    queryKey: ['categories', 'image'],
-    queryFn: () => portfolio.getCategoryList('image'),
-    staleTime: 60_000,
-  });
-  const { data: videoCategoriesData } = useQuery({
-    queryKey: ['categories', 'video'],
-    queryFn: () => portfolio.getCategoryList('video'),
-    staleTime: 60_000,
-  });
-
-  const signatureSrc = homepageCopy?.signatureUrl || signatureImg;
-  const categoryHref = (
-    mediaType: 'photos' | 'videos',
-    category: Category,
-  ) =>
-    `/works/${mediaType}?category=${encodeURIComponent(
-      category.slug || category.nameZh,
-    )}`;
-  const workNavItems: DropdownItem[] = [
-    { kind: 'groupLabel', label: '图片' },
-    { label: '全部图片', to: '/works/photos' },
-    ...(imageCategoriesData?.items ?? []).map((category) => ({
-      label: category.nameZh,
-      to: categoryHref('photos', category),
-    })),
-    { kind: 'groupLabel', label: '视频' },
-    { label: '全部视频', to: '/works/videos' },
-    ...(videoCategoriesData?.items ?? []).map((category) => ({
-      label: category.nameZh,
-      to: categoryHref('videos', category),
-    })),
-  ];
+  const isNavActive = (to: string) =>
+    !to.startsWith('/#') &&
+    (location.pathname === to || location.pathname.startsWith(`${to}/`));
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 24);
@@ -111,69 +81,62 @@ const Nav = () => {
         scrolled ? 'nav-scrolled' : 'nav-top',
       )}
     >
-      <nav className="site-nav mx-auto grid max-w-[96rem] grid-cols-[1fr_auto_1fr] items-center px-6 py-5 md:px-12">
+      <nav className="site-nav mx-auto grid max-w-[110rem] grid-cols-[1fr_auto_1fr] items-center px-4 py-1 md:px-10 lg:px-12">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <button
             ref={logoBtnRef}
             onClick={handleBrandClick}
-            className="group shrink-0 transition-transform hover:scale-105 active:scale-95"
+            className="group shrink-0 transition-transform hover:scale-[1.02] active:scale-95"
             aria-label="返回首页"
           >
-            <ShutterLogo size={36} className="transition-all duration-300 group-hover:drop-shadow-[0_0_8px_hsla(42_71%_57%_0.5)]" />
+            <img
+              src={brandLogo}
+              alt="鹿野摄影"
+              width={280}
+              height={90}
+              draggable={false}
+              className="brand-logo h-7 w-auto object-contain transition-opacity duration-300 group-hover:opacity-80 md:h-8"
+            />
           </button>
-          <div className="flex items-center pointer-events-none">
-            <Image
-              src={signatureSrc}
-              alt="鹿野"
-              priority
-              className="h-8 w-auto bg-transparent object-contain md:h-10"
-              style={{ filter: 'brightness(0) invert(1)' }}
-              />
-          </div>
         </div>
 
         {/* Desktop Nav */}
         {!isMobile && (
-          <ul className="flex items-center justify-center gap-10">
-            <NavDropdown
-              label="作品"
-              items={workNavItems}
-              onSelect={handleNavClick}
-            />
-            <li>
-              <button
-                type="button"
-                onClick={() => handleNavClick('/#journey')}
-                className="text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
-              >
-                历程
-              </button>
-            </li>
-            <NavDropdown
-              label="关于"
-              items={[
-                { label: '个人档案', to: '/about' },
-                { label: '商业合作', to: '/cooperation' },
-              ]}
-              onSelect={handleNavClick}
-            />
+          <ul className="flex items-center justify-center gap-6 lg:gap-10 xl:gap-14">
+            {primaryNavItems.map((item) => (
+              <li key={item.label}>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick(item.to)}
+                  aria-current={isNavActive(item.to) ? 'page' : undefined}
+                  className={cn(
+                    'text-xs font-medium tracking-[0.16em] transition-colors hover:text-primary lg:text-sm',
+                    isNavActive(item.to)
+                      ? 'text-primary'
+                      : 'text-foreground/75',
+                  )}
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
           </ul>
         )}
 
         {/* Right actions */}
         {!isMobile ? (
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex items-center justify-end gap-2">
             <UniversalLink
               to="/cooperation"
-              className="flex h-10 w-10 items-center justify-center border border-border bg-foreground/[0.03] text-foreground/70 transition-all duration-300 hover:border-primary/60 hover:text-primary"
+              className="flex h-7 items-center justify-center rounded-full border border-foreground/10 bg-foreground/[0.035] px-3 text-foreground/65 backdrop-blur-md transition-all duration-300 hover:border-primary/55 hover:text-primary"
               aria-label="联系合作"
             >
-              <Mail size={17} strokeWidth={1.5} />
+              <Mail size={16} strokeWidth={1.5} />
             </UniversalLink>
             <UniversalLink
               to="/cooperation"
-              className="inline-flex h-10 items-center justify-center bg-primary px-6 text-[10px] font-semibold tracking-[0.22em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
+              className="inline-flex h-7 items-center justify-center rounded-full bg-primary px-3.5 text-[10px] font-semibold tracking-[0.16em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
             >
               联系合作
             </UniversalLink>
@@ -181,11 +144,11 @@ const Nav = () => {
         ) : (
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="col-start-3 justify-self-end p-2 text-foreground transition-colors hover:text-primary"
+            className="col-start-3 justify-self-end p-1 text-foreground transition-colors hover:text-primary"
             aria-label={mobileOpen ? '关闭菜单' : '打开菜单'}
             aria-expanded={mobileOpen}
           >
-            {mobileOpen ? <X size={22} /> : <Menu size={22} />}
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         )}
       </nav>
@@ -200,29 +163,27 @@ const Nav = () => {
             transition={{ duration: 0.3, ease: 'easeOut' }}
             className="border-t border-border bg-background/95 backdrop-blur-md"
           >
-            <ul className="flex flex-col px-6 py-4">
-              <MobileDropdownGroup
-                label="作品"
-                items={workNavItems}
-                onClick={handleNavClick}
-              />
-              <MobileDropdownGroup
-                label="关于"
-                items={[
-                  { label: '个人档案', to: '/about' },
-                  { label: '商业合作', to: '/cooperation' },
-                ]}
-                onClick={handleNavClick}
-              />
-              <li>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('/cooperation')}
-                  className="w-full py-4 text-left text-sm font-medium tracking-widest text-primary"
+            <ul className="flex flex-col px-6 py-3">
+              {primaryNavItems.map((item) => (
+                <li
+                  key={item.label}
+                  className="border-b border-border/45 last:border-b-0"
                 >
-                  联系合作
-                </button>
-              </li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick(item.to)}
+                    aria-current={isNavActive(item.to) ? 'page' : undefined}
+                    className={cn(
+                      'w-full py-3.5 text-left text-sm font-medium tracking-[0.14em] transition-colors hover:text-primary',
+                      isNavActive(item.to)
+                        ? 'text-primary'
+                        : 'text-foreground/75',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
             </ul>
           </motion.div>
         )}
@@ -286,7 +247,7 @@ const NavDropdown: React.FC<{
       onBlur={handleLeave}
     >
       <button
-        className="flex items-center gap-1 text-sm font-medium tracking-widest text-foreground/80 transition-colors hover:text-primary"
+        className="flex items-center gap-1 text-xs font-medium tracking-[0.16em] text-foreground/75 transition-colors hover:text-primary lg:text-sm"
         aria-haspopup="true"
         aria-expanded={open}
       >
@@ -539,7 +500,9 @@ const MobileSubItem: React.FC<{
   );
 };
 
-const XiaohongshuIcon = ({ size = 18 }: { size?: number }) => (
+type SocialQrKey = 'xiaohongshu' | 'douyin' | 'channels';
+
+const XiaohongshuQrIcon = ({ size = 20 }: { size?: number }) => (
   <svg
     width={size}
     height={size}
@@ -552,13 +515,13 @@ const XiaohongshuIcon = ({ size = 18 }: { size?: number }) => (
     aria-hidden="true"
   >
     <rect x="3" y="3" width="18" height="18" rx="4" />
-    <path d="M8 8h3v8H8z" />
-    <path d="M13 12h3v4h-3z" />
-    <path d="M16 8h.01" />
+    <path d="M7.5 7.5h9v9h-9z" />
+    <path d="M13 9.5h3.5V13H13z" />
+    <circle cx="16.5" cy="7.5" r="0.7" fill="currentColor" stroke="none" />
   </svg>
 );
 
-const DouyinIcon = ({ size = 18 }: { size?: number }) => (
+const DouyinQrIcon = ({ size = 20 }: { size?: number }) => (
   <svg
     width={size}
     height={size}
@@ -570,15 +533,13 @@ const DouyinIcon = ({ size = 18 }: { size?: number }) => (
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    <path d="M9 18a4 4 0 0 1-4-4V6" />
-    <path d="M9 10v8" />
-    <path d="M15 6a4 4 0 0 0 4 4" />
-    <path d="M15 6v10" />
-    <path d="M9 18a3 3 0 0 1-3-3" />
+    <path d="M10 17.5a4 4 0 1 1-3-3.87" />
+    <path d="M10 17.5V5.5c1.15 2.3 3.15 3.55 6 3.8" />
+    <path d="M16 4v5.3" />
   </svg>
 );
 
-const WeiboIcon = ({ size = 18 }: { size?: number }) => (
+const ChannelsQrIcon = ({ size = 20 }: { size?: number }) => (
   <svg
     width={size}
     height={size}
@@ -590,35 +551,12 @@ const WeiboIcon = ({ size = 18 }: { size?: number }) => (
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    <ellipse cx="12" cy="14" rx="7" ry="5" />
-    <path d="M17 8a4 4 0 0 0-4-3" />
-    <circle cx="17" cy="8" r="0.5" fill="currentColor" stroke="none" />
-    <circle cx="19" cy="5.5" r="0.8" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-const CtripIcon = ({ size = 18 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M12 22c-4.5 0-8-2.5-8-6v-3c0-3.5 3.5-6 8-6s8 2.5 8 6v3c0 3.5-3.5 6-8 6z" />
-    <path d="M9 10h6" />
-    <path d="M9 14h6" />
-    <circle cx="7" cy="13" r="1" fill="currentColor" stroke="none" />
-    <circle cx="17" cy="13" r="1" fill="currentColor" stroke="none" />
-    <path d="M8 6l4-3 4 3" />
+    <path d="M8.2 7.5c2.2 0 3.8 4.5 6 4.5s2.8-2.2 2.1-3.5c-.8-1.5-2.7-1.4-4.1.2L8.2 13c-1.4 1.6-3.4 1.7-4.2.2-.7-1.3.2-3.2 2.1-3.2 2.2 0 3.8 4.5 6 4.5 1.9 0 2.7-1.5 2.1-2.7" />
   </svg>
 );
 
 const Footer = () => {
+  const [activeQr, setActiveQr] = useState<SocialQrKey | null>(null);
   const { data: settings } = useQuery({
     queryKey: ['site-settings'],
     queryFn: portfolio.getSiteSettings,
@@ -630,108 +568,129 @@ const Footer = () => {
     staleTime: 60_000,
   });
 
-  type SocialKey = 'xiaohongshuUrl' | 'douyinUrl' | 'weiboUrl' | 'instagramUrl' | 'ctripUrl';
-
-  const socialLinks: Array<{
-    key: SocialKey;
-    label: string;
-    icon: React.FC<{ size?: number }>;
-  }> = [
-    { key: 'xiaohongshuUrl', label: '小红书', icon: XiaohongshuIcon },
-    { key: 'douyinUrl', label: '抖音', icon: DouyinIcon },
-    { key: 'weiboUrl', label: '微博', icon: WeiboIcon },
-    { key: 'instagramUrl', label: 'Instagram', icon: Instagram as React.FC<{ size?: number }> },
-    { key: 'ctripUrl', label: '携程', icon: CtripIcon },
-  ];
-
-  const getSocialHref = (url: string): string => {
-    const trimmed = url.trim();
-    if (!trimmed) return '#';
-    if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    return `https://${trimmed}`;
-  };
-
-  const visibleLinks = socialLinks.filter(
-    ({ key }) => settings?.[key] && settings[key].trim().length > 0,
-  );
   const cooperationEmail =
     homepageCopy?.cooperationEmail?.trim() ||
     settings?.email?.trim() ||
     '';
   const cooperationPhone = homepageCopy?.cooperationPhone?.trim() || '';
   const currentYear = new Date().getFullYear();
+  const socialQrItems: Array<{
+    key: SocialQrKey;
+    label: string;
+    image: string;
+    icon: React.FC<{ size?: number }>;
+  }> = [
+    {
+      key: 'douyin',
+      label: '抖音',
+      image: '/images/social/douyin-qr.png',
+      icon: DouyinQrIcon,
+    },
+    {
+      key: 'xiaohongshu',
+      label: '小红书',
+      image: '/images/social/xiaohongshu-qr.png',
+      icon: XiaohongshuQrIcon,
+    },
+    {
+      key: 'channels',
+      label: '视频号',
+      image: '/images/social/channels-qr.png',
+      icon: ChannelsQrIcon,
+    },
+  ];
 
   return (
     <footer className="border-t border-border bg-background">
       <div className="mx-auto max-w-7xl px-6 md:px-12">
-        <div className="flex flex-col gap-8 py-12 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            <ShutterLogo size={44} />
-            <div>
-              <p className="font-display text-2xl font-light tracking-[0.08em]">
-                光影诗篇
-              </p>
-              <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.3em] text-muted-foreground">
-                Fine Art Photography
-              </p>
+        <div className="grid gap-6 py-7 text-xs leading-7 text-muted-foreground md:grid-cols-[1fr_auto] md:items-end">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-8">
+            <div className="space-y-1">
+              {cooperationEmail && (
+                <p>
+                  商业合作：邮箱
+                  <UniversalLink
+                    to={`mailto:${cooperationEmail}`}
+                    className="ml-2 text-foreground/75 transition-colors hover:text-primary"
+                  >
+                    {cooperationEmail}
+                  </UniversalLink>
+                </p>
+              )}
+              {cooperationPhone && (
+                <p>
+                  联系电话：
+                  <UniversalLink
+                    to={`tel:${cooperationPhone}`}
+                    className="ml-2 text-foreground/75 transition-colors hover:text-primary"
+                  >
+                    {cooperationPhone}
+                  </UniversalLink>
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5">
+              {socialQrItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeQr === item.key;
+                return (
+                  <div
+                    key={item.key}
+                    className="relative"
+                    onMouseEnter={() => setActiveQr(item.key)}
+                    onMouseLeave={() => setActiveQr(null)}
+                  >
+                    {isActive && (
+                      <div className="qr-popover absolute bottom-full left-1/2 z-50 mb-3 w-44 -translate-x-1/2 border border-border bg-white p-2 shadow-2xl md:w-52">
+                        <img
+                          src={item.image}
+                          alt={`${item.label}二维码`}
+                          className="block aspect-square h-auto w-full object-contain"
+                        />
+                        <span className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-border bg-white" />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`查看${item.label}二维码`}
+                      aria-expanded={isActive}
+                      onClick={() =>
+                        setActiveQr((current) =>
+                          current === item.key ? null : item.key,
+                        )
+                      }
+                      onFocus={() => setActiveQr(item.key)}
+                      className={cn(
+                        'flex h-10 w-10 items-center justify-center border transition-all duration-300',
+                        isActive
+                          ? 'border-primary/70 bg-primary/10 text-primary'
+                          : 'border-border bg-card text-foreground/65 hover:border-primary/60 hover:text-primary',
+                      )}
+                    >
+                      <Icon size={19} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {visibleLinks.map(({ key, label, icon: Icon }) => (
+          <div className="md:text-right">
+            {homepageCopy?.footerCopyright?.trim() && (
+              <p>{homepageCopy.footerCopyright}</p>
+            )}
+            <p className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground/55">
+              © {currentYear} 光影Atopos鹿野
+            </p>
+            <p className="mt-1">
               <UniversalLink
-                key={key}
-                to={getSocialHref(settings![key])}
+                to="https://beian.miit.gov.cn/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-11 w-11 items-center justify-center border border-border bg-foreground/[0.035] text-foreground/65 transition-all duration-300 hover:border-primary/60 hover:text-primary"
-                aria-label={label}
+                className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground/55 transition-colors hover:text-primary"
               >
-                <Icon size={18} />
+                赣ICP备2026004191号-1
               </UniversalLink>
-            ))}
-            {settings?.email && settings.email.trim().length > 0 && (
-              <UniversalLink
-                to={`mailto:${settings.email.trim()}`}
-                className="flex h-11 w-11 items-center justify-center border border-border bg-foreground/[0.035] text-foreground/65 transition-all duration-300 hover:border-primary/60 hover:text-primary"
-                aria-label="Email"
-              >
-                <Mail size={18} />
-              </UniversalLink>
-            )}
-          </div>
-        </div>
-
-        <div className="grid gap-5 border-t border-border py-7 text-xs leading-7 text-muted-foreground md:grid-cols-2 md:items-end">
-          <div className="space-y-1">
-            {cooperationEmail && (
-              <p>
-                商业合作：邮箱
-                <UniversalLink
-                  to={`mailto:${cooperationEmail}`}
-                  className="ml-2 text-foreground/75 transition-colors hover:text-primary"
-                >
-                  {cooperationEmail}
-                </UniversalLink>
-              </p>
-            )}
-            {cooperationPhone && (
-              <p>
-                联系电话：
-                <UniversalLink
-                  to={`tel:${cooperationPhone}`}
-                  className="ml-2 text-foreground/75 transition-colors hover:text-primary"
-                >
-                  {cooperationPhone}
-                </UniversalLink>
-              </p>
-            )}
-          </div>
-
-          <div className="md:text-right">
-            <p>所有作品均受版权保护</p>
-            <p className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground/55">
-              © {currentYear} 光影诗篇
             </p>
           </div>
         </div>
@@ -746,7 +705,6 @@ const Layout = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      {!isAdminRoute && <CameraCursor />}
       {!isAdminRoute && <Nav />}
       <main className={cn('flex-1', !isAdminRoute && 'pt-20')}>
         <Outlet />
