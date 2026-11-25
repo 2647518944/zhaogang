@@ -40,8 +40,8 @@ body {
 }
 
 body:not(.admin-theme) {
-  --page-title-size: clamp(2rem, 4.1vw, 4.5rem);
-  --section-title-size: clamp(1.5rem, 2.8vw, 3rem);
+  --page-title-size: clamp(1.875rem, 3.8vw, 4rem);
+  --section-title-size: clamp(1.4rem, 2.55vw, 2.75rem);
   --font-sans:
     'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Hiragino Sans GB',
     sans-serif;
@@ -89,6 +89,103 @@ body::before {
 #root {
   position: relative;
   z-index: 1;
+}
+
+.section-motif {
+  position: absolute;
+  z-index: 0;
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.section-motif svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(
+    0 0 7px color-mix(in srgb, var(--primary) 12%, transparent)
+  );
+}
+
+.section-motif--moon-ridge {
+  top: -3rem;
+  right: -6rem;
+  width: min(58rem, 62vw);
+  height: 27rem;
+  opacity: 0.68;
+}
+
+.section-motif--contour {
+  top: -4.5rem;
+  right: -12rem;
+  width: min(58rem, 64vw);
+  height: 34rem;
+  opacity: 0.57;
+  rotate: -5deg;
+}
+
+.section-motif--orbit {
+  top: 45%;
+  right: 3%;
+  width: min(32rem, 44vw);
+  height: min(32rem, 44vw);
+  translate: 0 -50%;
+  opacity: 0.64;
+}
+
+.section-motif--canyon {
+  bottom: -2.5rem;
+  left: 50%;
+  width: min(88rem, 102vw);
+  height: 25rem;
+  translate: -50% 0;
+  opacity: 0.64;
+}
+
+.section-motif--constellation {
+  top: -3rem;
+  left: -4rem;
+  width: min(64rem, 74vw);
+  height: 26rem;
+  opacity: 0.53;
+  rotate: -3deg;
+}
+
+.section-motif--cine-ribbon {
+  top: 3rem;
+  left: -18rem;
+  width: min(72rem, 78vw);
+  height: 40rem;
+  opacity: 0.6;
+  rotate: -4deg;
+}
+
+.section-motif--wave-field {
+  right: -17rem;
+  bottom: -6rem;
+  width: min(76rem, 88vw);
+  height: 34rem;
+  opacity: 0.52;
+  rotate: -5deg;
+}
+
+.section-motif--dune-field {
+  bottom: -4.5rem;
+  left: -13rem;
+  width: min(62rem, 72vw);
+  height: 30rem;
+  opacity: 0.49;
+  rotate: 4deg;
+}
+
+.section-motif--metric-ridge {
+  bottom: -0.5rem;
+  left: 50%;
+  width: min(96rem, 106vw);
+  height: 14rem;
+  translate: -50% 0;
+  opacity: 0.45;
 }
 
 .gallery-intro {
@@ -997,6 +1094,7 @@ body::before {
 
 .stats-stage {
   position: relative;
+  overflow: hidden;
   border-block: 1px solid
     color-mix(in srgb, var(--foreground) 7%, transparent);
   background:
@@ -1040,10 +1138,142 @@ body::before {
   right: 6%;
 }
 
+.stats-light-sweep {
+  position: absolute;
+  inset: 14% auto 14% -38%;
+  z-index: 0;
+  width: 18%;
+  pointer-events: none;
+  opacity: 0;
+  transform: skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 4%, transparent) 28%,
+    color-mix(in srgb, var(--primary) 13%, transparent) 50%,
+    color-mix(in srgb, var(--primary) 4%, transparent) 72%,
+    transparent
+  );
+  filter: blur(16px);
+  animation: statsLightSweep 11s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.stats-light-sweep::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 18%;
+  left: 18%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 42%, transparent),
+    transparent
+  );
+  box-shadow: 0 0 18px
+    color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+@keyframes statsLightSweep {
+  0%,
+  14% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  30% {
+    opacity: 0.72;
+  }
+  62% {
+    opacity: 0.5;
+  }
+  82%,
+  100% {
+    opacity: 0;
+    translate: 690% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-light-sweep {
+    display: none;
+  }
+}
+
 .timeline-copy {
   writing-mode: vertical-rl;
   text-orientation: upright;
   white-space: normal;
+}
+
+.journey-page {
+  position: relative;
+  overflow: hidden;
+}
+
+.journey-axis {
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--primary) 48%, transparent) 16%,
+    color-mix(in srgb, var(--primary) 64%, transparent) 50%,
+    color-mix(in srgb, var(--primary) 46%, transparent) 84%,
+    transparent
+  );
+  box-shadow:
+    0 0 7px color-mix(in srgb, var(--primary) 24%, transparent),
+    0 0 18px color-mix(in srgb, var(--primary) 9%, transparent);
+}
+
+.journey-axis--page {
+  top: clamp(5rem, 8vw, 7rem);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+}
+
+.journey-linework {
+  position: absolute;
+  z-index: 0;
+  color: var(--primary);
+  pointer-events: none;
+  filter: drop-shadow(
+    0 0 7px color-mix(in srgb, var(--primary) 10%, transparent)
+  );
+}
+
+.journey-linework svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.journey-linework--ridge {
+  top: 2rem;
+  right: -9rem;
+  width: min(47rem, 64vw);
+  height: 27rem;
+  opacity: 0.48;
+  rotate: -4deg;
+}
+
+.journey-linework--contour {
+  top: 31%;
+  left: -12rem;
+  width: min(36rem, 48vw);
+  height: 40rem;
+  opacity: 0.36;
+  rotate: 7deg;
+}
+
+.journey-linework--dunes {
+  right: -9rem;
+  bottom: 4rem;
+  width: min(61rem, 76vw);
+  height: 23rem;
+  opacity: 0.4;
+  rotate: -3deg;
 }
 
 body.admin-theme {
@@ -1109,7 +1339,7 @@ body.admin-theme .admin-landing-heading {
 body.admin-theme .admin-landing-heading h1 {
   margin-top: 1.1rem;
   color: var(--foreground);
-  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-size: clamp(1.85rem, 3.6vw, 3rem);
   font-weight: 600;
   letter-spacing: 0.08em;
 }
@@ -1173,7 +1403,7 @@ body.admin-theme .admin-landing-index {
 }
 
 body.admin-theme .admin-landing-card h2 {
-  font-size: 1.55rem;
+  font-size: 1.4rem;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
@@ -1209,7 +1439,7 @@ body.admin-theme .admin-subpage-heading > div {
 body.admin-theme .admin-subpage-heading h1 {
   margin-top: 0.45rem;
   color: var(--foreground);
-  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-size: clamp(1.35rem, 2.25vw, 1.75rem);
   font-weight: 600;
   letter-spacing: 0.08em;
 }
@@ -1311,9 +1541,14 @@ body.admin-theme .admin-upload-zone {
 body.admin-theme .admin-upload-zone h2 {
   margin-top: 0.8rem;
   color: var(--foreground);
-  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  font-size: clamp(1.05rem, 1.8vw, 1.3rem);
   font-weight: 600;
   letter-spacing: 0.04em;
+}
+
+body.admin-theme .admin-page h2.font-display {
+  font-size: clamp(1.25rem, 1.8vw, 1.4rem);
+  line-height: 1.3;
 }
 
 body.admin-theme .admin-upload-zone p {

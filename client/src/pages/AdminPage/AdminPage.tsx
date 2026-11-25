@@ -540,12 +540,10 @@ const PROFILE_COPY_SECTIONS: CopySection[] = [
     title: '个人简介',
     description: '关于页的介绍正文、引言和创作理念',
     fields: [
-      { key: 'aboutEyebrow', label: '小字标签' },
       { key: 'aboutTitle', label: '区块标题' },
       { key: 'aboutBody', label: '正文介绍', multiline: true, rows: 6, fullWidth: true },
       { key: 'aboutQuote', label: '引用语' },
       { key: 'aboutQuoteAuthor', label: '引用语署名' },
-      { key: 'bioEyebrow', label: '第二段落 · 小字标签' },
       { key: 'bioTitle', label: '第二段落 · 标题' },
       { key: 'bioBody', label: '第二段落 · 正文', multiline: true, rows: 8, fullWidth: true },
       { key: 'bioPhilosophy', label: '创作理念', multiline: true, rows: 3 },
@@ -573,12 +571,9 @@ const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
     title: '图片展示',
     description: '首页图片轮播、图片系列和更多图片系列',
     fields: [
-      { key: 'imageWorksEyebrow', label: '精选影像 · 小字标签' },
       { key: 'imageWorksTitle', label: '精选影像 · 主标题' },
-      { key: 'imageSeriesEyebrow', label: '图片系列 · 小字标签' },
       { key: 'imageSeriesTitle', label: '图片系列 · 主标题' },
       { key: 'imageSeriesSubtitle', label: '图片系列 · 副标题', multiline: true, rows: 2 },
-      { key: 'imageCategoriesEyebrow', label: '更多图片系列 · 小字标签' },
       { key: 'imageCategoriesTitle', label: '更多图片系列 · 主标题' },
     ],
   },
@@ -586,13 +581,10 @@ const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
     title: '视频内容',
     description: '首页动态影像、视频系列和更多视频系列',
     fields: [
-      { key: 'videoWorksEyebrow', label: '动态影像 · 小字标签' },
       { key: 'videoWorksTitle', label: '动态影像 · 主标题' },
       { key: 'videoWorksSubtitle', label: '动态影像 · 副标题', multiline: true, rows: 2 },
-      { key: 'videoSeriesEyebrow', label: '视频系列 · 小字标签' },
       { key: 'videoSeriesTitle', label: '视频系列 · 主标题' },
       { key: 'videoSeriesSubtitle', label: '视频系列 · 副标题', multiline: true, rows: 2 },
-      { key: 'videoCategoriesEyebrow', label: '更多视频系列 · 小字标签' },
       { key: 'videoCategoriesTitle', label: '更多视频系列 · 主标题' },
     ],
   },
@@ -600,7 +592,6 @@ const HOMEPAGE_COPY_SECTIONS: CopySection[] = [
     title: '数字旅程与底部',
     description: '统计数字、底部合作邀请和页脚版权',
     fields: [
-      { key: 'statsEyebrow', label: '小字标签' },
       {
         key: 'statsTitle',
         label: '光影足迹 · 副标题',
@@ -622,7 +613,6 @@ const COOPERATION_COPY_SECTIONS: CopySection[] = [
     title: '页面标题',
     description: '商业合作页顶部标题区',
     fields: [
-      { key: 'cooperationEyebrow', label: '小字标签' },
       { key: 'cooperationTitle', label: '主标题' },
     ],
   },
@@ -658,30 +648,22 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   signatureUrl: '',
   heroHonors:
     'Hasselblad Masters Finalist 2023 / Sony World Photography Awards Winner / National Geographic Contributor',
-  imageWorksEyebrow: '精选影像',
   imageWorksTitle: '山川有灵，静默如诗',
   imageWorksSubtitle: '用镜头捕捉稍纵即逝的光影瞬间',
-  imageSeriesEyebrow: '精选系列',
   imageSeriesTitle: '光影长诗，按章翻阅',
   imageSeriesSubtitle: '按主题整理的作品集，每一系列都是一段独立的叙事',
-  imageCategoriesEyebrow: '更多系列',
   imageCategoriesTitle: '光影长诗，继续翻阅',
-  videoWorksEyebrow: '动态影像',
   videoWorksTitle: '视频作品',
   videoWorksSubtitle: '用镜头记录流动的时光',
-  videoSeriesEyebrow: '视频系列',
   videoSeriesTitle: '流动叙事，按帧成诗',
   videoSeriesSubtitle: '按主题整理的视频作品集，每一系列都是一段独立的影像记忆',
-  videoCategoriesEyebrow: '更多系列',
   videoCategoriesTitle: '流动叙事，继续探索',
-  aboutEyebrow: '关于摄影师',
   aboutTitle: '以光影为笔，写静默的诗',
   aboutBody:
     '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。',
   aboutQuote: '摄影是时间的静默诗行。',
   aboutQuoteAuthor: '—— Atops 鹿野',
   aboutPortraitUrl: '',
-  bioEyebrow: '个人介绍',
   bioTitle: '以光影为笔，写静默的诗',
   bioBody:
     '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。\n\n毕业于北京电影学院摄影系，作品曾发表于《国家地理》《中国摄影》等刊物，获索尼世界摄影奖、哈苏大师赛决赛等荣誉。现居北京，长期关注人与自然的关系。',
@@ -701,7 +683,6 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
     '2018 - 索尼世界摄影奖 风景类 入围\n2020 - 哈苏大师赛 决赛选手\n2022 - 中国摄影金像奖 提名\n2024 - IPA 国际摄影奖 荣誉奖',
   resumeExhibitions:
     '2019 - 《光影诗行》个展 · 北京三影堂\n2021 - 《大地沉默》群展 · 上海摄影艺术中心\n2023 - 《时间的形状》双个展 · 成都当代影像馆',
-  statsEyebrow: '数字里的旅程',
   statsTitle: '十年光影，万里山河',
   statsArtworksLabel: '幅作品',
   statsSeriesLabel: '个系列',
@@ -710,7 +691,6 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   ctaTitle: '让我们一起，创造美好的事物。',
   ctaSubtitle: '无论是商业拍摄、艺术合作，还是只是想聊聊光影 —— 我都很期待与你相遇。',
   ctaButtonText: '开始一段光影合作',
-  cooperationEyebrow: '商业合作',
   cooperationTitle: '以光为媒，共赴创作',
   cooperationScope: '商业拍摄\n品牌合作\n旅拍约拍\n影像策展',
   cooperationEmail: '2647518944@qq.com',
@@ -4594,9 +4574,6 @@ const AdminPage: React.FC = () => {
                 <span className="block text-sm font-semibold tracking-[0.12em]">
                   光影诗篇
                 </span>
-                <span className="mt-0.5 block font-mono text-[8px] tracking-[0.24em] text-muted-foreground">
-                  CONTENT ADMIN
-                </span>
               </span>
             </Link>
             <Button
@@ -4613,9 +4590,6 @@ const AdminPage: React.FC = () => {
           {!adminSection ? (
             <section className="admin-landing">
               <div className="admin-landing-heading">
-                <p className="font-mono text-[10px] uppercase tracking-[0.34em] text-primary/80">
-                  Photography Content Studio
-                </p>
                 <h1>选择管理功能</h1>
                 <p>进入对应页面完成上传、文案维护或站点配置</p>
               </div>
@@ -4659,13 +4633,6 @@ const AdminPage: React.FC = () => {
                   ← 返回管理首页
                 </Link>
                 <div>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-primary/75">
-                    {adminSection === 'upload'
-                      ? 'Media Management'
-                      : adminSection === 'copy'
-                        ? 'Content Management'
-                        : 'Site Configuration'}
-                  </p>
                   <h1>
                     {adminSection === 'upload'
                       ? '上传管理'

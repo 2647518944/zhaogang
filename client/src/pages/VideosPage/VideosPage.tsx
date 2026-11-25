@@ -118,9 +118,6 @@ const VideosPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
-        <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
-          视频作品
-        </p>
         <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
           {selectedCategory ? selectedCategory.nameZh : '全部作品'}
         </h1>

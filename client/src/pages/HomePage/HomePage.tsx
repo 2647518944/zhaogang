@@ -31,30 +31,22 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   signatureUrl: '',
   heroHonors:
     'Hasselblad Masters Finalist 2023 / Sony World Photography Awards Winner / National Geographic Contributor',
-  imageWorksEyebrow: '精选影像',
   imageWorksTitle: '山川有灵，静默如诗',
   imageWorksSubtitle: '用镜头捕捉稍纵即逝的光影瞬间',
-  imageSeriesEyebrow: '精选系列',
   imageSeriesTitle: '光影长诗，按章翻阅',
   imageSeriesSubtitle: '按主题整理的作品集，每一系列都是一段独立的叙事',
-  imageCategoriesEyebrow: '更多分类',
   imageCategoriesTitle: '更多作品',
-  videoWorksEyebrow: '动态影像',
   videoWorksTitle: '视频作品',
   videoWorksSubtitle: '用镜头记录流动的时光',
-  videoSeriesEyebrow: '视频系列',
   videoSeriesTitle: '流动叙事，按帧成诗',
   videoSeriesSubtitle: '按主题整理的视频作品集，每一系列都是一段独立的影像记忆',
-  videoCategoriesEyebrow: '视频分类',
   videoCategoriesTitle: '探索更多视频',
-  aboutEyebrow: '关于摄影师',
   aboutTitle: '以光影为笔，写静默的诗',
   aboutBody:
     '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。',
   aboutQuote: '摄影是时间的静默诗行。',
   aboutQuoteAuthor: '—— Atops 鹿野',
   aboutPortraitUrl: '',
-  bioEyebrow: '个人介绍',
   bioTitle: '以光影为笔，写静默的诗',
   bioBody:
     '十年影像之路，从街头到荒野，从黎明到深夜。镜头是我观察世界的方式，也是我与万物对话的语言。 我相信最好的照片不是拍出来的，而是等出来的——等一束光、一阵风、一个眼神。每一次按下快门，都是与时间的一次握手。\n\n毕业于北京电影学院摄影系，作品曾发表于《国家地理》《中国摄影》等刊物，获索尼世界摄影奖、哈苏大师赛决赛等荣誉。现居北京，长期关注人与自然的关系。',
@@ -74,7 +66,6 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
     '2018 - 索尼世界摄影奖 风景类 入围\n2020 - 哈苏大师赛 决赛选手\n2022 - 中国摄影金像奖 提名\n2024 - IPA 国际摄影奖 荣誉奖',
   resumeExhibitions:
     '2019 - 《光影诗行》个展 · 北京三影堂\n2021 - 《大地沉默》群展 · 上海摄影艺术中心\n2023 - 《时间的形状》双个展 · 成都当代影像馆',
-  statsEyebrow: '数字里的旅程',
   statsTitle: '十年光影，万里山河',
   statsArtworksLabel: '幅作品',
   statsSeriesLabel: '个系列',
@@ -83,7 +74,6 @@ const DEFAULT_HOMEPAGE_COPY: HomepageCopy = {
   ctaTitle: '让我们一起，创造美好的事物。',
   ctaSubtitle: '无论是商业拍摄、艺术合作，还是只是想聊聊光影 —— 我都很期待与你相遇。',
   ctaButtonText: '开始一段光影合作',
-  cooperationEyebrow: '',
   cooperationTitle: '',
   cooperationScope: '',
   cooperationEmail: '2647518944@qq.com',
@@ -115,38 +105,132 @@ const viewConfig = {
   margin: '-100px 0px',
 };
 
+type SectionMotifVariant =
+  | 'moon-ridge'
+  | 'contour'
+  | 'orbit'
+  | 'constellation'
+  | 'canyon'
+  | 'cine-ribbon'
+  | 'wave-field'
+  | 'dune-field'
+  | 'metric-ridge';
+
+const SectionMotif: React.FC<{ variant: SectionMotifVariant }> = ({
+  variant,
+}) => (
+  <div
+    aria-hidden="true"
+    className={cn('section-motif', `section-motif--${variant}`)}
+  >
+    <svg viewBox="0 0 1440 520" fill="none" preserveAspectRatio="xMidYMid meet">
+      {variant === 'moon-ridge' && (
+        <>
+          <circle cx="1080" cy="116" r="66" stroke="currentColor" opacity=".42" />
+          <circle cx="1080" cy="116" r="86" stroke="currentColor" opacity=".14" strokeDasharray="2 11" />
+          <path d="M-40 408 146 282l112 72 154-181 134 174 132-108 168 151 138-107 158 98 142-143 176 137" stroke="currentColor" strokeWidth="1.15" opacity=".58" />
+          <path d="M-20 458 164 342l122 60 142-137 154 153 121-78 168 112 153-82 166 75 143-99 147 92" stroke="currentColor" strokeWidth=".8" opacity=".3" />
+          <path d="M856 94c15-10 30-10 45 0M906 72c10-7 21-7 32 0" stroke="currentColor" strokeWidth="1.1" opacity=".5" />
+        </>
+      )}
+      {variant === 'contour' && (
+        <>
+          <path d="M595 74c180-76 423-66 576 25 165 98 244 263 179 384" stroke="currentColor" strokeWidth="1" opacity=".52" />
+          <path d="M656 118c148-54 339-43 466 30 129 74 196 196 151 285" stroke="currentColor" strokeWidth=".9" opacity=".4" />
+          <path d="M719 166c118-35 260-22 356 37 93 57 146 143 119 203" stroke="currentColor" strokeWidth=".8" opacity=".3" />
+          <path d="M798 213c89-22 181-4 242 37 55 38 88 91 76 127" stroke="currentColor" strokeWidth=".7" opacity=".22" />
+          <circle cx="1230" cy="120" r="4" fill="currentColor" opacity=".55" />
+          <path d="M180 158h82M221 117v82" stroke="currentColor" opacity=".28" />
+        </>
+      )}
+      {variant === 'orbit' && (
+        <>
+          <circle cx="1124" cy="266" r="58" stroke="currentColor" opacity=".55" />
+          <circle cx="1124" cy="266" r="118" stroke="currentColor" opacity=".28" strokeDasharray="3 10" />
+          <circle cx="1124" cy="266" r="190" stroke="currentColor" opacity=".16" />
+          <path d="M884 266h480M1124 26v480" stroke="currentColor" opacity=".12" />
+          <circle cx="962" cy="177" r="3" fill="currentColor" opacity=".65" />
+          <circle cx="1286" cy="324" r="2.5" fill="currentColor" opacity=".55" />
+          <circle cx="1196" cy="90" r="2" fill="currentColor" opacity=".42" />
+          <path d="M1048 210c14-10 29-10 44 0M1190 352c12-9 25-9 37 0" stroke="currentColor" opacity=".45" />
+        </>
+      )}
+      {variant === 'constellation' && (
+        <>
+          <path d="M80 352c137-193 292-239 474-139 116 64 212 59 316-19 98-74 205-70 326 18" stroke="currentColor" strokeWidth="1" strokeDasharray="4 12" opacity=".34" />
+          <circle cx="218" cy="248" r="3.5" fill="currentColor" opacity=".65" />
+          <circle cx="478" cy="235" r="2.5" fill="currentColor" opacity=".48" />
+          <circle cx="769" cy="184" r="3" fill="currentColor" opacity=".58" />
+          <circle cx="1108" cy="239" r="2.2" fill="currentColor" opacity=".42" />
+          <path d="M328 176c13-10 27-10 40 0M354 153c10-8 21-8 31 0M966 156c15-11 31-11 46 0M1010 130c11-8 22-8 33 0" stroke="currentColor" strokeWidth="1.1" opacity=".52" />
+        </>
+      )}
+      {variant === 'canyon' && (
+        <>
+          <path d="M-20 488 182 326l126 57 152-139 132 150 156-110 174 157 156-122 178 137 146-95 128 127" stroke="currentColor" strokeWidth="1.1" opacity=".46" />
+          <path d="M-10 523 168 393l134 72 156-105 131 111 170-87 158 113 162-80 158 90 143-68 170 84" stroke="currentColor" strokeWidth=".75" opacity=".26" />
+          <path d="M72 440c125-47 260-48 394-6 145 45 293 48 445 5 127-36 259-33 394 8" stroke="currentColor" strokeDasharray="2 12" opacity=".2" />
+          <path d="M1082 96c17-12 34-12 51 0M1135 70c12-9 25-9 37 0" stroke="currentColor" strokeWidth="1" opacity=".34" />
+        </>
+      )}
+      {variant === 'cine-ribbon' && (
+        <>
+          <path d="M-40 118c214-94 397-58 549 106 168 181 336 220 594 118 133-52 245-55 377-9" stroke="currentColor" strokeWidth="1.05" opacity=".5" />
+          <path d="M-20 158c205-77 372-42 510 103 159 168 324 205 571 117 139-50 263-52 409-4" stroke="currentColor" strokeWidth=".75" strokeDasharray="3 11" opacity=".28" />
+          <path d="M82 52h154v92H82zM190 66h30M190 86h21M190 106h27" stroke="currentColor" strokeWidth=".8" opacity=".24" />
+          <circle cx="1189" cy="90" r="42" stroke="currentColor" opacity=".36" />
+          <path d="M1111 90h156M1189 12v156" stroke="currentColor" opacity=".16" />
+          <path d="M922 64c14-10 28-10 42 0M973 38c10-8 21-8 31 0" stroke="currentColor" strokeWidth="1.1" opacity=".42" />
+        </>
+      )}
+      {variant === 'wave-field' && (
+        <>
+          <path d="M-20 184c217-88 406-78 567 29 184 123 371 142 568 56 182-79 338-61 470 54" stroke="currentColor" strokeWidth="1" opacity=".46" />
+          <path d="M-30 228c221-75 409-58 563 49 183 126 376 143 580 52 172-77 320-53 461 61" stroke="currentColor" strokeWidth=".75" opacity=".31" />
+          <path d="M-40 276c220-62 407-38 560 72 178 127 376 141 584 43 170-80 311-48 452 68" stroke="currentColor" strokeWidth=".7" strokeDasharray="4 13" opacity=".22" />
+          <circle cx="1240" cy="215" r="4" fill="currentColor" opacity=".44" />
+          <path d="M1124 166h78M1163 127v78" stroke="currentColor" opacity=".2" />
+        </>
+      )}
+      {variant === 'dune-field' && (
+        <>
+          <path d="M-30 220c211-91 402-61 573 72 141 109 298 133 471 70 189-69 340-43 455 80" stroke="currentColor" strokeWidth="1" opacity=".45" />
+          <path d="M-20 266c210-71 391-33 551 89 151 115 311 136 489 65 175-69 310-38 438 75" stroke="currentColor" strokeWidth=".8" opacity=".3" />
+          <path d="M-10 318c201-58 381-9 541 112 156 117 319 130 498 49 163-73 292-36 423 82" stroke="currentColor" strokeWidth=".7" strokeDasharray="3 12" opacity=".2" />
+          <circle cx="108" cy="116" r="38" stroke="currentColor" opacity=".3" />
+          <path d="M230 82c13-10 27-10 40 0M277 56c9-7 19-7 28 0" stroke="currentColor" strokeWidth="1" opacity=".38" />
+        </>
+      )}
+      {variant === 'metric-ridge' && (
+        <>
+          <path d="M-20 412 118 340l116 51 152-122 142 137 138-99 166 124 142-92 158 84 151-126 177 111" stroke="currentColor" strokeWidth=".95" opacity=".4" />
+          <path d="M-20 456 124 389l120 46 144-101 151 116 130-78 166 103 151-70 163 69 143-91 148 73" stroke="currentColor" strokeWidth=".7" opacity=".26" />
+          <path d="M0 492h1440" stroke="currentColor" strokeDasharray="2 14" opacity=".18" />
+          <path d="M176 472v20M470 472v20M764 472v20M1058 472v20M1352 472v20" stroke="currentColor" opacity=".22" />
+          <circle cx="118" cy="340" r="3" fill="currentColor" opacity=".45" />
+          <circle cx="528" cy="406" r="2.4" fill="currentColor" opacity=".38" />
+          <circle cx="1090" cy="331" r="2.8" fill="currentColor" opacity=".42" />
+        </>
+      )}
+    </svg>
+  </div>
+);
+
 /* ---------- Section Title ---------- */
 
 const SectionTitle: React.FC<{
-  eyebrow: string;
   title?: string;
   subTitle?: string;
   align?: 'left' | 'center';
-}> = ({ eyebrow, title, subTitle, align = 'left' }) => (
+}> = ({ title, subTitle, align = 'left' }) => (
   <div
     className={cn(
       'mb-12 md:mb-16',
       align === 'center' && 'text-center',
     )}
   >
-    {eyebrow.trim() && (
-      <div
-        className={cn(
-          'flex items-center gap-3',
-          align === 'center' && 'justify-center',
-        )}
-      >
-        <span className="h-px w-8 bg-gradient-to-r from-transparent to-primary/50 md:w-12" />
-        <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
-        <span className="text-[11px] font-medium tracking-[0.34em] text-muted-foreground md:text-xs">
-          {eyebrow}
-        </span>
-        <span className="h-1.5 w-1.5 rotate-45 border border-primary/70" />
-        <span className="h-px w-8 bg-gradient-to-l from-transparent to-primary/50 md:w-12" />
-      </div>
-    )}
     {title?.trim() && (
-      <h2 className="mt-4 text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
+      <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
         {title}
         {subTitle?.trim() && (
           <span className="ml-3 text-base font-normal text-muted-foreground md:text-lg">
@@ -389,24 +473,6 @@ const HeroSection: React.FC = () => {
 
       {/* Brand / foreground content (centered, always visible) */}
       <div className="hero-copy-shield relative z-10 mx-auto flex max-w-4xl flex-col items-center px-6 text-center 2xl:max-w-6xl">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
-          className="mb-7 flex items-center gap-4 text-muted-foreground"
-        >
-          <span className="h-px w-10 bg-gradient-to-r from-transparent to-primary/55 md:w-16" />
-          <div className="text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.44em] md:text-xs 2xl:text-sm">
-              摄影作品集
-            </p>
-            <p className="mt-2 font-mono text-[8px] tracking-[0.34em] text-primary/65 md:text-[9px]">
-              {copy.heroSubtitle}
-            </p>
-          </div>
-          <span className="h-px w-10 bg-gradient-to-l from-transparent to-primary/55 md:w-16" />
-        </motion.div>
-
         <motion.h1
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -525,15 +591,6 @@ const HeroSection: React.FC = () => {
             了解摄影师
           </UniversalLink>
         </motion.div>
-      </div>
-
-      <div className="hero-side-note hero-side-note-left hidden md:flex">
-        <span />
-        <p>{copy.heroSubtitle}</p>
-      </div>
-      <div className="hero-side-note hero-side-note-right hidden md:flex">
-        <p>ATELIER · 摄影作品</p>
-        <span />
       </div>
 
       {/* Slide caption (bottom-left, per-slide) */}
@@ -657,10 +714,7 @@ const FullscreenImageSection: React.FC = () => {
     return (
       <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
         <div className="mx-auto max-w-7xl px-6 text-center md:px-12">
-          <p className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-            {copy.imageWorksEyebrow}
-          </p>
-          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground/80 sm:text-3xl md:text-5xl">
+          <h2 className="text-balance font-display text-2xl font-light italic text-foreground/80 sm:text-3xl md:text-5xl">
             「{copy.imageWorksTitle}」
           </h2>
         </div>
@@ -677,10 +731,7 @@ const FullscreenImageSection: React.FC = () => {
     return (
       <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
         <div className="mx-auto mb-10 max-w-3xl px-6 text-center md:mb-12 md:px-12">
-          <p className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-            {copy.imageWorksEyebrow}
-          </p>
-          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+          <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
             「{copy.imageWorksTitle}」
           </h2>
           <p className="mt-4 text-base text-muted-foreground md:text-lg">
@@ -721,10 +772,7 @@ const FullscreenImageSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-          {copy.imageWorksEyebrow}
-        </span>
-        <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+        <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
           「{copy.imageWorksTitle}」
         </h2>
         <p className="mt-4 text-base text-muted-foreground md:text-lg">
@@ -1187,20 +1235,16 @@ const ImageShowcaseSection: React.FC = () => {
       id="image-works"
       className="image-showcase-stage relative overflow-hidden py-9 md:py-12"
     >
-      <div className="mx-auto flex max-w-[110rem] flex-col items-center gap-4 px-6 text-center md:px-12">
+      <SectionMotif variant="moon-ridge" />
+      <div className="relative z-10 mx-auto flex max-w-[110rem] flex-col items-center gap-4 px-6 text-center md:px-12">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-80px' }}
           transition={motionTransition}
         >
-          {copy.imageWorksEyebrow?.trim() && (
-            <p className="font-mono text-[9px] uppercase tracking-[0.36em] text-primary/70 md:text-[10px]">
-              {copy.imageWorksEyebrow}
-            </p>
-          )}
           {copy.imageWorksTitle?.trim() && (
-            <h2 className="mt-3 font-display text-2xl font-light tracking-[0.04em] text-foreground md:text-3xl">
+            <h2 className="font-display text-2xl font-light tracking-[0.04em] text-foreground md:text-3xl">
               {copy.imageWorksTitle}
             </h2>
           )}
@@ -1401,23 +1445,20 @@ const SelectedSeriesSection: React.FC = () => {
   return (
     <section
       id="image-series"
-      className="pt-0 pb-24 md:pb-32"
+      className="relative overflow-hidden pt-0 pb-24 md:pb-32"
     >
+      <SectionMotif variant="contour" />
+      <SectionMotif variant="dune-field" />
       <motion.div
         initial="hidden"
         whileInView="visible"
         viewport={viewConfig}
         variants={fadeInUp}
         transition={{ duration: 0.7, ease: 'easeOut' }}
-        className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
+        className="relative z-10 mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        {copy.imageSeriesEyebrow?.trim() && (
-          <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-            {copy.imageSeriesEyebrow}
-          </span>
-        )}
         {copy.imageSeriesTitle?.trim() && (
-          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+          <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
             「{copy.imageSeriesTitle}」
           </h2>
         )}
@@ -1437,7 +1478,7 @@ const SelectedSeriesSection: React.FC = () => {
       )}
 
       {data && data.length > 0 && (
-        <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
+        <div className="relative z-10 grid w-full grid-cols-1 gap-0 sm:grid-cols-2 md:grid-cols-3">
           {data.map((series: Series, index: number) => (
             <motion.div
               key={series.id}
@@ -1605,6 +1646,13 @@ const VideoSkeleton: React.FC = () => (
 
 const VideoSection: React.FC = () => {
   const copy = useHomepageCopy();
+  const videoTitle =
+    copy.videoWorksTitle?.trim() ||
+    copy.videoWorksSubtitle?.trim() ||
+    '视频作品';
+  const videoDescription = copy.videoWorksTitle?.trim()
+    ? copy.videoWorksSubtitle?.trim()
+    : '';
   const { data, isLoading, error } = useQuery<Artwork[]>({
     queryKey: ['portfolio', 'featured-videos'],
     queryFn: () => getFeaturedVideos(6),
@@ -1669,21 +1717,33 @@ const VideoSection: React.FC = () => {
   };
 
   return (
-    <section id="video-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
+    <section
+      id="video-works"
+      className="relative overflow-hidden pt-24 pb-16 md:pt-32 md:pb-20"
+    >
+      <SectionMotif variant="cine-ribbon" />
+      <SectionMotif variant="wave-field" />
       <motion.div
         initial="hidden"
         whileInView="visible"
         viewport={viewConfig}
         variants={fadeInUp}
         transition={{ duration: 0.7, ease: 'easeOut' }}
-        className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
+        className="relative z-10 mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <SectionTitle
-          eyebrow={copy.videoWorksEyebrow}
-          title={copy.videoWorksTitle}
-          subTitle={copy.videoWorksSubtitle}
-          align="center"
-        />
+        <div className="ornament-divider mx-auto mb-6">
+          <span />
+          <i />
+          <span />
+        </div>
+        <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
+          {videoTitle}
+        </h2>
+        {videoDescription && (
+          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+            {videoDescription}
+          </p>
+        )}
       </motion.div>
 
       {isLoading && <VideoSkeleton />}
@@ -1695,7 +1755,7 @@ const VideoSection: React.FC = () => {
       )}
 
       {data && data.length > 0 && (
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-6 sm:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-6 sm:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
           {data.map((video: Artwork, index: number) => (
             <motion.div
               key={video.id}
@@ -1843,13 +1903,8 @@ const VideoSeriesSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        {copy.videoSeriesEyebrow?.trim() && (
-          <span className="text-xs font-medium tracking-[0.4em] text-muted-foreground md:text-sm">
-            {copy.videoSeriesEyebrow}
-          </span>
-        )}
         {copy.videoSeriesTitle?.trim() && (
-          <h2 className="mt-4 text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+          <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
             「{copy.videoSeriesTitle}」
           </h2>
         )}
@@ -1955,7 +2010,7 @@ const MoreVideoSeriesSection: React.FC = () => {
         variants={fadeInUp}
         transition={{ duration: 0.7, ease: 'easeOut' }}
       >
-        <SectionTitle eyebrow={copy.videoCategoriesEyebrow} title={copy.videoCategoriesTitle} />
+        <SectionTitle title={copy.videoCategoriesTitle} />
       </motion.div>
 
       {isLoading && <CategorySkeleton />}
@@ -2047,7 +2102,7 @@ const MoreImageSeriesSection: React.FC = () => {
         variants={fadeInUp}
         transition={{ duration: 0.7, ease: 'easeOut' }}
       >
-        <SectionTitle eyebrow={copy.imageCategoriesEyebrow} title={copy.imageCategoriesTitle} />
+        <SectionTitle title={copy.imageCategoriesTitle} />
       </motion.div>
 
       {isLoading && <CategorySkeleton />}
@@ -2129,22 +2184,10 @@ const StatsSection: React.FC = () => {
 
   return (
     <section className="stats-stage py-[3.6rem] md:py-[4.8rem]">
-      <div className="mx-auto max-w-7xl px-6 md:px-12">
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={viewConfig}
-          variants={fadeInUp}
-          transition={{ duration: 0.7, ease: 'easeOut' }}
-          className="mb-[2.4rem] text-center md:mb-[3rem]"
-        >
-          {copy.statsEyebrow?.trim() && (
-            <span className="text-xs font-medium tracking-[0.25em] text-muted-foreground md:text-sm">
-              {copy.statsEyebrow}
-            </span>
-          )}
-        </motion.div>
-
+      <span className="stats-light-sweep" aria-hidden="true" />
+      <SectionMotif variant="orbit" />
+      <SectionMotif variant="metric-ridge" />
+      <div className="relative z-10 mx-auto max-w-7xl px-6 md:px-12">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-4 md:gap-8">
           {stats.map((stat, index: number) => (
             <motion.div
@@ -2187,7 +2230,8 @@ const JourneySection: React.FC = () => {
       id="journey"
       className="overflow-hidden border-y border-border/70 bg-background py-24 md:py-32"
     >
-      <div className="mx-auto max-w-7xl px-6 md:px-12">
+      <SectionMotif variant="canyon" />
+      <div className="relative z-10 mx-auto max-w-7xl px-6 md:px-12">
         <motion.div
           initial="hidden"
           whileInView="visible"
@@ -2201,16 +2245,13 @@ const JourneySection: React.FC = () => {
             <i />
             <span />
           </div>
-          <p className="text-center font-mono text-[9px] uppercase tracking-[0.4em] text-primary/65">
-            Journey Through Time
-          </p>
-          <h2 className="mt-4 text-center font-display text-3xl font-light md:text-5xl">
+          <h2 className="text-center font-display text-3xl font-light md:text-5xl">
             时间历程
           </h2>
         </motion.div>
       </div>
 
-      <div className="overflow-x-auto pb-4">
+      <div className="relative z-10 overflow-x-auto pb-4">
         <div
           className="relative mx-auto grid min-w-[980px] max-w-[1500px] px-12"
           style={{
@@ -2267,10 +2308,7 @@ const MapSection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-12 text-center md:mb-16"
         >
-          <span className="text-xs font-medium tracking-[0.25em] text-primary/70 md:text-sm">
-            TRAVEL FOOTPRINT
-          </span>
-          <h2 className="mt-4 font-display text-2xl font-medium leading-tight md:text-4xl">
+          <h2 className="font-display text-2xl font-medium leading-tight md:text-4xl">
             光影足迹
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[color:var(--text)] opacity-60 md:text-base">
@@ -2313,8 +2351,9 @@ const CTASection: React.FC = () => {
       ? value.trim()
       : `https://${value.trim()}`;
   return (
-    <section className="py-24 md:py-32">
-      <div className="mx-auto max-w-3xl px-6 text-center md:px-12">
+    <section className="relative overflow-hidden py-24 md:py-32">
+      <SectionMotif variant="constellation" />
+      <div className="relative z-10 mx-auto max-w-3xl px-6 text-center md:px-12">
         <motion.div
           initial="hidden"
           whileInView="visible"

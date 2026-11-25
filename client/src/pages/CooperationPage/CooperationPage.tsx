@@ -42,11 +42,6 @@ const CooperationPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
-        {copy.cooperationEyebrow.trim() && (
-          <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
-            {copy.cooperationEyebrow}
-          </p>
-        )}
         {copy.cooperationTitle.trim() && (
           <h1 className="text-balance font-display text-3xl leading-[1.1] tracking-tight text-foreground sm:text-4xl md:text-6xl">
             {copy.cooperationTitle}

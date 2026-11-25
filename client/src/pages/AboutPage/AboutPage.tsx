@@ -14,29 +14,21 @@ const DEFAULT_COPY: HomepageCopy = {
   heroSlogan: '',
   signatureUrl: '',
   heroHonors: '',
-  imageWorksEyebrow: '',
   imageWorksTitle: '',
   imageWorksSubtitle: '',
-  imageSeriesEyebrow: '',
   imageSeriesTitle: '',
   imageSeriesSubtitle: '',
-  imageCategoriesEyebrow: '',
   imageCategoriesTitle: '',
-  videoWorksEyebrow: '',
   videoWorksTitle: '',
   videoWorksSubtitle: '',
-  videoSeriesEyebrow: '',
   videoSeriesTitle: '',
   videoSeriesSubtitle: '',
-  videoCategoriesEyebrow: '',
   videoCategoriesTitle: '',
-  aboutEyebrow: '关于摄影师',
   aboutTitle: '以光影为笔，写静默的诗',
   aboutBody: '',
   aboutQuote: '',
   aboutQuoteAuthor: '',
   aboutPortraitUrl: '',
-  bioEyebrow: '个人介绍',
   bioTitle: '',
   bioBody: '',
   bioPhilosophy: '',
@@ -50,7 +42,6 @@ const DEFAULT_COPY: HomepageCopy = {
   resumeExperience: '',
   resumeAwards: '',
   resumeExhibitions: '',
-  statsEyebrow: '',
   statsTitle: '',
   statsArtworksLabel: '',
   statsSeriesLabel: '',
@@ -59,7 +50,6 @@ const DEFAULT_COPY: HomepageCopy = {
   ctaTitle: '',
   ctaSubtitle: '',
   ctaButtonText: '',
-  cooperationEyebrow: '',
   cooperationTitle: '',
   cooperationScope: '',
   cooperationEmail: '',
@@ -127,9 +117,6 @@ const AboutPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
-        <p className="mb-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
-          关于
-        </p>
         <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
           {copy.profileStageName || copy.profileName || '个人档案'}
         </h1>
@@ -206,13 +193,8 @@ const AboutPage: React.FC = () => {
 
         <div className="md:col-span-3">
           <div className="mb-12">
-            {copy.aboutEyebrow.trim() && (
-              <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
-                {copy.aboutEyebrow}
-              </p>
-            )}
             {copy.aboutTitle.trim() && (
-              <h2 className="mt-4 text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-4xl">
+              <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-4xl">
                 {copy.aboutTitle}
               </h2>
             )}
@@ -241,13 +223,8 @@ const AboutPage: React.FC = () => {
 
           {copy.bioBody && (
             <div className="mt-16">
-              {copy.bioEyebrow.trim() && (
-                <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
-                  {copy.bioEyebrow}
-                </p>
-              )}
               {copy.bioTitle.trim() && (
-                <h3 className="mt-4 font-display text-2xl text-foreground md:text-3xl">
+                <h3 className="font-display text-2xl text-foreground md:text-3xl">
                   {copy.bioTitle}
                 </h3>
               )}
@@ -280,10 +257,7 @@ const AboutPage: React.FC = () => {
       {(experience.length > 0 || awards.length > 0 || exhibitions.length > 0) && (
         <section className="mt-24 border-t border-border pt-20 md:mt-32 md:pt-28">
           <div className="mb-12 text-center md:mb-16">
-            <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground md:text-sm">
-              履历与荣誉
-            </p>
-            <h2 className="mt-4 text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-4xl">
+            <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-4xl">
               光影之路
             </h2>
           </div>
