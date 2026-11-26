@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X, Mail, ChevronDown } from 'lucide-react';
+import { Menu, X, ChevronDown } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
 import brandLogo from '@client/src/assets/brand-logo-gold.svg';
@@ -65,13 +65,13 @@ const Nav = () => {
       return;
     }
     navigate(to);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleBrandClick = () => {
     setMobileOpen(false);
     navigate('/');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   return (
@@ -127,13 +127,6 @@ const Nav = () => {
         {/* Right actions */}
         {!isMobile ? (
           <div className="flex items-center justify-end gap-2">
-            <UniversalLink
-              to="/cooperation"
-              className="flex h-7 items-center justify-center rounded-full border border-foreground/10 bg-foreground/[0.035] px-3 text-foreground/65 backdrop-blur-md transition-all duration-300 hover:border-primary/55 hover:text-primary"
-              aria-label="联系合作"
-            >
-              <Mail size={16} strokeWidth={1.5} />
-            </UniversalLink>
             <UniversalLink
               to="/cooperation"
               className="inline-flex h-7 items-center justify-center rounded-full bg-primary px-3.5 text-[10px] font-semibold tracking-[0.16em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
@@ -680,7 +673,7 @@ const Footer = () => {
               <p>{homepageCopy.footerCopyright}</p>
             )}
             <p className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground/55">
-              © {currentYear} 光影Atopos鹿野
+              © {currentYear} Atopos鹿野
             </p>
             <p className="mt-1">
               <UniversalLink

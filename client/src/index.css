@@ -92,6 +92,7 @@ body::before {
 }
 
 .section-motif {
+  display: none;
   position: absolute;
   z-index: 0;
   color: var(--primary);
@@ -189,6 +190,7 @@ body::before {
 }
 
 .gallery-intro {
+  display: none;
   background: var(--background);
 }
 
@@ -503,6 +505,7 @@ body::before {
 }
 
 .video-hero-frame {
+  display: none;
   position: absolute;
   inset: clamp(14px, 2vw, 24px);
   z-index: 4;
@@ -896,36 +899,6 @@ body::before {
   border: 1px solid color-mix(in srgb, var(--primary) 9%, transparent);
 }
 
-.ornament-divider {
-  display: flex;
-  width: min(220px, 48vw);
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.ornament-divider span {
-  height: 1px;
-  flex: 1;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--primary) 54%, transparent)
-  );
-}
-
-.ornament-divider span:last-child {
-  transform: scaleX(-1);
-}
-
-.ornament-divider i {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  rotate: 45deg;
-  border: 1px solid color-mix(in srgb, var(--primary) 74%, transparent);
-}
-
 .gallery-tile::after {
   content: '';
   position: absolute;
@@ -1234,6 +1207,7 @@ body::before {
 }
 
 .journey-linework {
+  display: none;
   position: absolute;
   z-index: 0;
   color: var(--primary);

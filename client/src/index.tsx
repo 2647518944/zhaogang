@@ -8,7 +8,6 @@ import {
 } from '@tanstack/react-query';
 
 import RoutesComponent from './app.tsx';
-import { useShutterSound } from '@client/src/hooks/useShutterSound';
 import { subscribePortfolioUpdates } from '@client/src/lib/portfolio-sync';
 import '@fontsource-variable/cormorant-garamond';
 import '@fontsource-variable/cormorant-garamond/wght-italic.css';
@@ -54,8 +53,6 @@ function ErrorFallback({
 }
 
 const MainApp = () => {
-  useShutterSound();
-
   React.useEffect(
     () =>
       subscribePortfolioUpdates(() => {

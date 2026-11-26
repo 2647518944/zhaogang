@@ -271,7 +271,7 @@ const AnimatedNumber: React.FC<{ value: number }> = ({ value }) => {
   return (
     <div
       ref={ref}
-      className="font-display text-5xl font-light tracking-[0.04em] text-foreground [font-variant-numeric:tabular-nums] md:text-7xl"
+      className="font-display text-4xl font-light tracking-[0.04em] text-foreground [font-variant-numeric:tabular-nums] md:text-6xl"
     >
       <motion.span>{display}</motion.span>
     </div>
@@ -1088,9 +1088,9 @@ const VideoHeroSection: React.FC = () => {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-4xl"
+          className="mr-auto max-w-4xl text-left"
         >
-          <div className="mb-6 flex items-center gap-4">
+          <div className="mb-6 flex items-center justify-start gap-4">
             <span className="h-px w-12 bg-primary" />
             <span className="font-mono text-[9px] uppercase tracking-[0.4em] text-primary/80 md:text-[10px]">
               Cinematic Stories
@@ -1731,11 +1731,6 @@ const VideoSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="relative z-10 mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <div className="ornament-divider mx-auto mb-6">
-          <span />
-          <i />
-          <span />
-        </div>
         <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
           {videoTitle}
         </h2>
@@ -2240,11 +2235,6 @@ const JourneySection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-14 md:mb-20"
         >
-          <div className="ornament-divider mx-auto mb-6">
-            <span />
-            <i />
-            <span />
-          </div>
           <h2 className="text-center font-display text-3xl font-light md:text-5xl">
             时间历程
           </h2>
@@ -2361,11 +2351,6 @@ const CTASection: React.FC = () => {
           variants={fadeInUp}
           transition={{ duration: 0.8, ease: 'easeOut' }}
         >
-          <div className="ornament-divider mx-auto mb-8">
-            <span />
-            <i />
-            <span />
-          </div>
           {copy.ctaTitle?.trim() && (
             <h2 className="text-balance font-display text-2xl font-light leading-tight text-foreground md:text-4xl">
               {copy.ctaTitle}
@@ -2413,166 +2398,9 @@ const CTASection: React.FC = () => {
 /* ---------- Page ---------- */
 
 const HomePage: React.FC = () => {
-  const [initialLoading, setInitialLoading] = useState(true);
-  const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    const img = document.createElement('img');
-    let loaded = false;
-    let timedOut = false;
-
-    const finish = () => {
-      if (loaded && timedOut) {
-        setInitialLoading(false);
-      }
-    };
-
-    img.onload = () => {
-      loaded = true;
-      finish();
-    };
-    img.onerror = () => {
-      loaded = true;
-      finish();
-    };
-    img.src = HERO_IMAGE_URL;
-
-    const t = window.setTimeout(() => {
-      timedOut = true;
-      finish();
-    }, 1200);
-
-    return () => {
-      img.onload = null;
-      img.onerror = null;
-      window.clearTimeout(t);
-    };
-  }, []);
-
   return (
     <div className="bg-background text-foreground">
-      <AnimatePresence>
-        {initialLoading && (
-          <motion.div
-            key="initial-loader"
-            initial={
-              reducedMotion
-                ? { opacity: 1 }
-                : { clipPath: 'circle(100% at 50% 50%)' }
-            }
-            animate={
-              reducedMotion
-                ? { opacity: 1 }
-                : { clipPath: 'circle(100% at 50% 50%)' }
-            }
-            exit={
-              reducedMotion
-                ? { opacity: 0 }
-                : {
-                    clipPath: 'circle(0% at 50% 50%)',
-                    scale: 1.025,
-                    filter: 'blur(5px)',
-                    opacity: 0,
-                  }
-            }
-            transition={{
-              duration: reducedMotion ? 0.2 : 0.9,
-              ease: [0.4, 0, 0.2, 1],
-            }}
-            className="gallery-intro fixed inset-0 z-[400] flex items-center justify-center overflow-hidden"
-            aria-label="正在进入画廊"
-            role="status"
-          >
-            <img
-              src={HERO_IMAGE_URL}
-              alt=""
-              aria-hidden="true"
-              className="gallery-intro-bg"
-            />
-            <div className="gallery-intro-shade" aria-hidden="true" />
-            <div className="gallery-intro-frame" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 1,
-                delay: 0.16,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="relative z-10 flex w-full max-w-lg flex-col items-center px-8 text-center"
-            >
-              <div className="gallery-intro-mark">
-                <span />
-                <i />
-                <span />
-              </div>
-              <p className="mt-5 font-mono text-[8px] uppercase tracking-[0.46em] text-primary/70">
-                Fine Art Photography
-              </p>
-              <div className="gallery-intro-name">
-                <span>
-                  {HERO_THEME_TITLE}
-                  <span
-                    className="gallery-intro-name-shine"
-                    aria-hidden="true"
-                  >
-                    {HERO_THEME_TITLE}
-                  </span>
-                </span>
-                <em>{HERO_THEME_SUBTITLE}</em>
-                <i />
-              </div>
-              <p className="mt-8 font-display text-sm italic tracking-[0.18em] text-foreground/55">
-                让光，在此缓缓停留
-              </p>
-            </motion.div>
-            <div className="gallery-intro-index gallery-intro-index-left">
-              <span />
-              <p>Private Gallery</p>
-            </div>
-            <div className="gallery-intro-index gallery-intro-index-right">
-              <p>Photography · MMXXVI</p>
-              <span />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <motion.div
-        initial={
-          reducedMotion
-            ? { opacity: 1 }
-            : {
-                opacity: 0.42,
-                scale: 1.018,
-                filter: 'blur(9px) brightness(0.58)',
-              }
-        }
-        animate={
-          initialLoading
-            ? reducedMotion
-              ? { opacity: 1 }
-              : {
-                opacity: 0.42,
-                scale: 1.018,
-                filter: 'blur(9px) brightness(0.58)',
-              }
-            : {
-                opacity: 1,
-                scale: 1,
-                filter: 'blur(0px) brightness(1)',
-              }
-        }
-        transition={{
-          duration: reducedMotion ? 0.2 : 1.1,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        className="origin-center will-change-[transform,opacity,filter]"
-      >
+      <div>
         <VideoHeroSection />
         <ImageShowcaseSection />
 
@@ -2586,7 +2414,7 @@ const HomePage: React.FC = () => {
         <JourneySection />
         <MapSection />
         <CTASection />
-      </motion.div>
+      </div>
     </div>
   );
 };
