@@ -283,39 +283,6 @@ export interface LocationMarker {
   artworkCount: number;
 }
 
-export interface OssConfig {
-  accessKeyId: string;
-  accessKeySecret: string;
-  bucket: string;
-  endpoint: string;
-  customDomain: string;
-  isConfigured: boolean;
-}
-
-export interface UpdateOssConfigRequest {
-  accessKeyId?: string;
-  accessKeySecret?: string;
-  bucket?: string;
-  endpoint?: string;
-  customDomain?: string;
-}
-
-export interface OssUploadSignature {
-  host: string;
-  dir: string;
-  policy: string;
-  signature: string;
-  ossAccessKeyId: string;
-  callback?: string;
-  filePath: string;
-  fileUrl: string;
-}
-
-export interface OssTestResult {
-  success: boolean;
-  message: string;
-}
-
 export interface HeroSlide {
   id: string;
   mediaType: 'image' | 'video';

@@ -137,16 +137,16 @@ async function runSelectiveLint(inputFiles) {
   const typeCheckFiles = normalizedFiles.filter(isTypeCheckTarget);
 
   const clientTypeFiles = [];
-  const serverTypeFiles = [];
+  const workerTypeFiles = [];
 
   for (const filePath of typeCheckFiles) {
     if (filePath.startsWith('client/')) {
       clientTypeFiles.push(filePath);
-    } else if (filePath.startsWith('server/')) {
-      serverTypeFiles.push(filePath);
+    } else if (filePath.startsWith('worker/')) {
+      workerTypeFiles.push(filePath);
     } else if (filePath.startsWith('shared/')) {
       clientTypeFiles.push(filePath);
-      serverTypeFiles.push(filePath);
+      workerTypeFiles.push(filePath);
     }
   }
 
@@ -166,8 +166,8 @@ async function runSelectiveLint(inputFiles) {
     taskSpecs.push([getBinName('npm'), ['run', 'type:check:client']]);
   }
 
-  if (serverTypeFiles.length > 0) {
-    taskSpecs.push([getBinName('npm'), ['run', 'type:check:server']]);
+  if (workerTypeFiles.length > 0) {
+    taskSpecs.push([getBinName('npm'), ['run', 'type:check:worker']]);
   }
 
   if (taskSpecs.length === 0) {

@@ -43,24 +43,24 @@ module.exports = tseslint.config(
       },
     },
   },
-  // Server configuration
+  // Worker (Cloudflare runtime, 生产与阿里云 Node 适配器共用同一份代码)
   {
-    files: ['server/**/*.{ts,tsx}', 'shared/**/*.{ts,tsx}'],
+    files: ['worker/**/*.ts', 'shared/**/*.ts'],
     extends: [
       ...eslintPresetsOfSimple.server,
     ],
     languageOptions: {
       parserOptions: {
-        project: './tsconfig.node.json',
-      }
+        project: './worker/tsconfig.json',
+      },
     },
     settings: {
       'import/resolver': {
         alias: {
-          map: [['@server', './server'], ['@shared', './shared']],
+          map: [['@shared', './shared']],
           extensions: ['.js', '.jsx', '.ts', '.tsx'],
         },
-      }
-    }
+      },
+    },
   },
 );

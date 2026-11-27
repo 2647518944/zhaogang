@@ -14,6 +14,7 @@ import {
   getSiteSettings,
 } from './data';
 import { HttpError, ok } from './http';
+import { assertLoginAllowed, recordLoginAttempt } from './rate-limit';
 import { DEFAULT_HOMEPAGE_COPY } from '../shared/homepage-defaults';
 import type { Env } from './types';
 
@@ -30,10 +31,16 @@ function asObject(value: unknown): JsonObject {
   return value as JsonObject;
 }
 
+const MAX_JSON_BYTES = 1024 * 1024;
+
 async function readJson(request: Request): Promise<JsonObject> {
   const contentType = request.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
     throw new HttpError(415, '请求必须使用 JSON');
+  }
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) {
+    throw new HttpError(413, '请求数据过大');
   }
   try {
     return asObject(await request.json());
@@ -623,13 +630,23 @@ async function adminApi(
 
   if (pathname === '/api/admin/login' && method === 'POST') {
     assertSameOrigin(request);
+    await assertLoginAllowed(env, request);
     const body = await readJson(request);
-    const result = await loginAdmin(
-      request,
-      env,
-      String(body.username ?? ''),
-      String(body.password ?? ''),
-    );
+    let result: { username: string; cookie: string };
+    try {
+      result = await loginAdmin(
+        request,
+        env,
+        String(body.username ?? ''),
+        String(body.password ?? ''),
+      );
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        await recordLoginAttempt(env, request, false);
+      }
+      throw error;
+    }
+    await recordLoginAttempt(env, request, true);
     const response = ok({
       token: '',
       username: result.username,

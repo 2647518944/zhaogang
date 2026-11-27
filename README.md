@@ -61,6 +61,37 @@ Cloudflare Workers、D1 和阿里云 OSS。
 
 ## 部署
 
+**生产环境实际运行在阿里云 ECS**（`nginx` → `node dist/aliyun/server.mjs`，
+SQLite 位于 `/srv/photoblock/shared/photoblock.sqlite`）。
+`scripts/aliyun-server.ts` 把 `worker/index.ts` 挂到一个 Node HTTP 适配器上，
+用 `node:sqlite` 顶替 D1 绑定，因此 Cloudflare Worker 与线上跑的是同一份业务代码。
+
+```powershell
+pnpm run build:aliyun   # 构建 dist/client + dist/aliyun/server.mjs
+```
+
+产物同步到服务器后重启进程（沿用现有的 systemd / 进程守护方式）：
+
+```text
+DB_PATH=/srv/photoblock/shared/photoblock.sqlite
+PORT=8787
+```
+
+数据库结构变更通过 `migrations/*.sql` 手工执行：
+
+```powershell
+# 本地
+pnpm run cf:migrate:local
+
+# 线上（先备份，再执行新的迁移文件）
+node scripts/init-sqlite.mjs
+```
+
+新增迁移 `0002_login_rate_limit.sql`（登录限流表）。限流逻辑在表缺失时会自动放行并打日志，
+所以「先发代码、后跑迁移」也不会把后台锁死。
+
+Cloudflare Workers 作为备选部署目标仍然可用：
+
 ```powershell
 pnpm run build:cf
 pnpm run cf:migrate:remote

@@ -134,11 +134,16 @@ async function jsonResponse(response: Response) {
 async function main() {
   const dbPath = ':memory:';
   const db = createD1Adapter(dbPath);
-  const migration = fs.readFileSync(
-    new URL('../migrations/0001_init.sql', import.meta.url),
-    'utf8',
-  );
-  db.exec(migration);
+  const migrationDir = new URL('../migrations/', import.meta.url);
+  const migrationFiles = fs
+    .readdirSync(migrationDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort();
+  for (const name of migrationFiles) {
+    db.exec(
+      fs.readFileSync(new URL(name, migrationDir), 'utf8'),
+    );
+  }
 
   const oss = createOssFetchAdapter();
   const originalFetch = globalThis.fetch;
@@ -417,6 +422,36 @@ async function main() {
     }),
   });
   assert.equal(reloginResponse.status, 200);
+
+  // 登录限流：连续 5 次失败后，第 6 次即使密码正确也应被挡在 429
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const failed = await request('/api/admin/login', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
+      body: JSON.stringify({
+        username: 'admin',
+        password: 'wrong-password',
+      }),
+    });
+    assert.equal(failed.status, 401);
+  }
+  const blocked = await request('/api/admin/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: 'admin',
+      password: 'smoke-test-new-password',
+    }),
+  });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('cache-control'), 'no-store');
+
   globalThis.fetch = originalFetch;
 
   console.log('Worker smoke test passed');

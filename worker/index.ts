@@ -225,7 +225,6 @@ async function publicApi(
   throw new HttpError(404, '接口不存在');
 }
 
-
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -298,7 +297,55 @@ async function serveSeo(
   });
 }
 
-function secureResponse(response: Response): Response {
+const OSS_HOST_SUFFIX = 'aliyuncs.com';
+
+function mediaOrigins(env: Env): string[] {
+  const origins: string[] = [];
+  const mediaBase = env.MEDIA_BASE_URL?.trim();
+  if (mediaBase) {
+    try {
+      origins.push(new URL(mediaBase).origin);
+    } catch {
+      // 配置写错时不影响页面自身加载
+    }
+  }
+  const endpoint = env.ALIYUN_OSS_ENDPOINT?.trim();
+  if (endpoint) {
+    try {
+      const host = new URL(endpoint).host;
+      if (host.endsWith(OSS_HOST_SUFFIX)) {
+        origins.push(`https://*.${OSS_HOST_SUFFIX}`);
+      } else {
+        origins.push(`https://${host}`);
+      }
+    } catch {
+      // 同上
+    }
+  }
+  return Array.from(new Set(origins));
+}
+
+function contentSecurityPolicy(env: Env): string {
+  const media = mediaOrigins(env);
+  const mediaSrc = media.length ? ` ${media.join(' ')}` : '';
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "script-src 'self'",
+    // 动效组件通过 style 属性写入内联样式，无法完全避免 unsafe-inline
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob:${mediaSrc}`,
+    `media-src 'self' blob:${mediaSrc}`,
+    "font-src 'self' data:",
+    `connect-src 'self'${mediaSrc}`,
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+}
+
+function secureResponse(response: Response, env: Env, url: URL): Response {
   const secured = new Response(response.body, response);
   secured.headers.set('x-content-type-options', 'nosniff');
   secured.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
@@ -307,37 +354,52 @@ function secureResponse(response: Response): Response {
     'camera=(), microphone=(), geolocation=(self)',
   );
   secured.headers.set('x-frame-options', 'SAMEORIGIN');
+  secured.headers.set('cross-origin-opener-policy', 'same-origin');
+  secured.headers.set('content-security-policy', contentSecurityPolicy(env));
+  if (url.protocol === 'https:') {
+    secured.headers.set(
+      'strict-transport-security',
+      'max-age=31536000; includeSubDomains',
+    );
+  }
   return secured;
+}
+
+function noStore(response: Response): Response {
+  response.headers.set('cache-control', 'no-store');
+  return response;
 }
 
 export default {
   async fetch(
     request: Request,
     env: Env,
-    context: ExecutionContext,
+    _context: ExecutionContext,
   ): Promise<Response> {
     const url = new URL(request.url);
 
     if (request.method === 'GET' || request.method === 'HEAD') {
       const seoResponse = await serveSeo(env, url);
-      if (seoResponse) return secureResponse(seoResponse);
+      if (seoResponse) return secureResponse(seoResponse, env, url);
     }
 
     if (url.pathname.startsWith('/api/admin/')) {
       try {
         return secureResponse(
-          await handleAdminApi(request, env, url),
+          noStore(await handleAdminApi(request, env, url)),
+          env,
+          url,
         );
       } catch (error) {
-        return secureResponse(fail(error));
+        return secureResponse(fail(error), env, url);
       }
     }
 
     if (url.pathname.startsWith('/api/')) {
       try {
-        return secureResponse(await publicApi(request, env, url));
+        return secureResponse(await publicApi(request, env, url), env, url);
       } catch (error) {
-        return secureResponse(fail(error));
+        return secureResponse(fail(error), env, url);
       }
     }
 
@@ -345,16 +407,17 @@ export default {
       (request.method === 'GET' || request.method === 'HEAD') &&
       url.pathname.startsWith('/media/')
     ) {
-      return secureResponse(await serveMedia(request, env, url));
+      return secureResponse(await serveMedia(request, env, url), env, url);
     }
 
     try {
-      return secureResponse(await env.ASSETS.fetch(request));
+      return secureResponse(await env.ASSETS.fetch(request), env, url);
     } catch (error) {
       console.error('Static asset request failed', error);
-      context.passThroughOnException();
       return secureResponse(
         new Response('Asset not found', { status: 404 }),
+        env,
+        url,
       );
     }
   },

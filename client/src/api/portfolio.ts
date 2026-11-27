@@ -10,9 +10,6 @@ import type {
   CreateSeriesRequest,
   HeroSlide,
   ListResp,
-  OssConfig,
-  OssTestResult,
-  OssUploadSignature,
   ReorderHeroSlidesRequest,
   Series,
   SiteSettings,
@@ -20,7 +17,6 @@ import type {
   UpdateArtworkRequest,
   UpdateCategoryRequest,
   UpdateHeroSlideRequest,
-  UpdateOssConfigRequest,
   UpdateSeriesRequest,
   UpdateSiteSettingsRequest,
   HomepageCopy,
@@ -180,30 +176,6 @@ export const updateHomepageCopy = (
 ): Promise<HomepageCopy> =>
   axiosForBackend
     .patch(`${API_PREFIX}/admin/homepage-copy`, body)
-    .then((r) => r.data.data);
-
-/* ---------- OSS Config ---------- */
-
-export const getOssConfig = (): Promise<OssConfig> =>
-  axiosForBackend
-    .get(`${API_PREFIX}/oss/config`)
-    .then((r) => r.data.data);
-
-export const updateOssConfig = (
-  body: UpdateOssConfigRequest,
-): Promise<OssConfig> =>
-  axiosForBackend
-    .patch(`${API_PREFIX}/oss/config`, body)
-    .then((r) => r.data.data);
-
-export const getOssUploadSignature = (filename: string, contentType?: string): Promise<OssUploadSignature> =>
-  axiosForBackend
-    .post(`${API_PREFIX}/oss/upload-signature`, { filename, contentType })
-    .then((r) => r.data.data);
-
-export const testOssConnection = (): Promise<OssTestResult> =>
-  axiosForBackend
-    .post(`${API_PREFIX}/oss/test-connection`)
     .then((r) => r.data.data);
 
 /* ---------- Aliyun OSS Media ---------- */

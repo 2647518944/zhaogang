@@ -350,9 +350,18 @@ export async function changeAdminPassword(
 }
 
 export function assertSameOrigin(request: Request): void {
+  // 浏览器会为跨站请求带 sec-fetch-site: cross-site，先拦掉这类来源
+  if (request.headers.get('sec-fetch-site') === 'cross-site') {
+    throw new HttpError(403, '请求来源无效');
+  }
   const origin = request.headers.get('origin');
   if (!origin) return;
-  const originUrl = new URL(origin);
+  let originUrl: URL;
+  try {
+    originUrl = new URL(origin);
+  } catch {
+    throw new HttpError(403, '请求来源无效');
+  }
   const expected = new URL(request.url);
   const sameLocalHost =
     (originUrl.hostname === 'localhost' ||
