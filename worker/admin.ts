@@ -14,11 +14,6 @@ import {
   getSiteSettings,
 } from './data';
 import { HttpError, ok } from './http';
-import {
-  createOssSignedUrl,
-  deleteOssObject,
-  getOssObjectMetadata,
-} from './oss';
 import { DEFAULT_HOMEPAGE_COPY } from '../shared/homepage-defaults';
 import type { Env } from './types';
 
@@ -541,137 +536,8 @@ function assertUploadKey(env: Env, key: string): string {
   return normalized;
 }
 
-async function signMediaUpload(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const body = await readJson(request);
-  const contentType = requiredString(
-    body,
-    'contentType',
-    '文件类型',
-    100,
-  );
-  const size = optionalNumber(body, 'size');
-  if (size === undefined) {
-    throw new HttpError(400, '缺少文件大小');
-  }
-  const policy = mediaUploadPolicy(contentType, size);
-  const key = createMediaObjectKey(env, policy.extension);
-  const signed = await createOssSignedUrl(env, key, 'PUT', {
-    contentType,
-    expiresSeconds: 15 * 60,
-  });
 
-  return ok({
-    key,
-    uploadUrl: signed.url,
-    url: mediaUrl(env, key),
-    headers: {
-      'content-type': contentType,
-    },
-    contentType,
-    size,
-    expiresAt: signed.expiresAt,
-  });
-}
 
-async function confirmMediaUpload(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const body = await readJson(request);
-  const key = assertUploadKey(
-    env,
-    requiredString(body, 'key', '媒体路径', 500),
-  );
-  const contentType = requiredString(
-    body,
-    'contentType',
-    '文件类型',
-    100,
-  );
-  const size = optionalNumber(body, 'size');
-  if (size === undefined) {
-    throw new HttpError(400, '缺少文件大小');
-  }
-  const policy = mediaUploadPolicy(contentType, size);
-
-  const metadata = await getOssObjectMetadata(env, key);
-  if (!metadata) {
-    throw new HttpError(400, 'OSS 中未找到刚上传的文件');
-  }
-  const actualSize = metadata.size;
-  if (actualSize !== size || actualSize > policy.maxSize) {
-    await deleteOssObject(env, key).catch(() => undefined);
-    throw new HttpError(400, 'OSS 文件大小校验失败');
-  }
-  const actualContentType = metadata.contentType;
-  if (actualContentType && actualContentType !== contentType) {
-    await deleteOssObject(env, key).catch(() => undefined);
-    throw new HttpError(400, 'OSS 文件类型校验失败');
-  }
-
-  return ok(
-    {
-      key,
-      url: mediaUrl(env, key),
-      contentType,
-      size,
-    },
-    { status: 201 },
-  );
-}
-
-async function proxyMediaUpload(
-  request: Request,
-  env: Env,
-): Promise<Response> {
-  const form = await request.formData();
-  const file = form.get('file');
-  if (!(file instanceof File)) {
-    throw new HttpError(400, '请选择要上传的文件');
-  }
-  const policy = mediaUploadPolicy(file.type, file.size);
-  const key = createMediaObjectKey(env, policy.extension);
-  const signed = await createOssSignedUrl(env, key, 'PUT', {
-    contentType: file.type,
-    expiresSeconds: 15 * 60,
-  });
-  const response = await fetch(signed.url, {
-    method: 'PUT',
-    headers: {
-      'content-type': file.type,
-    },
-    body: file,
-  });
-  if (!response.ok) {
-    throw new HttpError(
-      502,
-      `上传到 OSS 失败（HTTP ${response.status}）`,
-    );
-  }
-
-  const metadata = await getOssObjectMetadata(env, key);
-  if (
-    !metadata ||
-    metadata.size !== file.size ||
-    metadata.contentType !== file.type
-  ) {
-    await deleteOssObject(env, key).catch(() => undefined);
-    throw new HttpError(502, 'OSS 文件校验失败');
-  }
-
-  return ok(
-    {
-      key,
-      url: mediaUrl(env, key),
-      contentType: file.type,
-      size: file.size,
-    },
-    { status: 201 },
-  );
-}
 
 async function updateHomepageCopy(
   env: Env,
@@ -826,17 +692,7 @@ async function adminApi(
     return proxyMediaUpload(request, env);
   }
 
-  if (pathname.startsWith('/api/admin/media/') && method === 'DELETE') {
-    const key = assertUploadKey(
-      env,
-      decodeURIComponent(
-        pathname.slice('/api/admin/media/'.length),
-      ),
-    );
-    await deleteOssObject(env, key);
-    return ok({ key });
-  }
-
+  
   if (pathname === '/api/admin/series' && method === 'POST') {
     return ok(await createSeries(env, await readJson(request)), {
       status: 201,
@@ -1170,10 +1026,185 @@ async function adminApi(
   throw new HttpError(404, '管理接口不存在');
 }
 
+import {
+  deleteMediaObject,
+  getMediaMetadata,
+} from './media-store';
+
+async function signMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const contentType = requiredString(
+    body,
+    'contentType',
+    '文件类型',
+    100,
+  );
+  const size = optionalNumber(body, 'size');
+  if (size === undefined) {
+    throw new HttpError(400, '缺少文件大小');
+  }
+  const policy = mediaUploadPolicy(contentType, size);
+  const key = createMediaObjectKey(env, policy.extension);
+  const origin = new URL(request.url).origin;
+  const uploadUrl = `${origin}/api/admin/media/direct/${encodeURIComponent(key)}`;
+  const signed = {
+    url: uploadUrl,
+    expiresAt: new Date(
+      Date.now() + 15 * 60 * 1000,
+    ).toISOString(),
+  };
+
+  return ok({
+    key,
+    uploadUrl: signed.url,
+    url: mediaUrl(env, key),
+    headers: {
+      'content-type': contentType,
+    },
+    contentType,
+    size,
+    expiresAt: signed.expiresAt,
+  });
+}
+
+async function directMediaUpload(
+  request: Request,
+  env: Env,
+  key: string,
+): Promise<Response> {
+  const normalizedKey = assertUploadKey(env, key);
+  const contentType = (
+    request.headers.get('content-type') ?? ''
+  )
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  const body = await request.arrayBuffer();
+  mediaUploadPolicy(contentType, body.byteLength);
+  await env.MEDIA_BUCKET.put(normalizedKey, body, {
+    httpMetadata: { contentType },
+  });
+  return ok({ key: normalizedKey });
+}
+
+async function confirmMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const key = assertUploadKey(
+    env,
+    requiredString(body, 'key', '媒体路径', 500),
+  );
+  const contentType = requiredString(
+    body,
+    'contentType',
+    '文件类型',
+    100,
+  );
+  const size = optionalNumber(body, 'size');
+  if (size === undefined) {
+    throw new HttpError(400, '缺少文件大小');
+  }
+  const policy = mediaUploadPolicy(contentType, size);
+  const metadata = await getMediaMetadata(env, key);
+  if (!metadata) {
+    throw new HttpError(400, '存储中未找到刚上传的文件');
+  }
+  const actualSize = metadata.size;
+  if (actualSize !== size || actualSize > policy.maxSize) {
+    await deleteMediaObject(env, key).catch(() => undefined);
+    throw new HttpError(400, '文件大小校验失败');
+  }
+  const actualContentType = metadata.contentType;
+  if (actualContentType && actualContentType !== contentType) {
+    await deleteMediaObject(env, key).catch(() => undefined);
+    throw new HttpError(400, '文件类型校验失败');
+  }
+
+  return ok(
+    {
+      key,
+      url: mediaUrl(env, key),
+      contentType,
+      size,
+    },
+    { status: 201 },
+  );
+}
+
+async function proxyMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const form = await request.formData();
+  const file = form.get('file');
+  if (!(file instanceof File)) {
+    throw new HttpError(400, '请选择要上传的文件');
+  }
+  const policy = mediaUploadPolicy(file.type, file.size);
+  const key = createMediaObjectKey(env, policy.extension);
+  await env.MEDIA_BUCKET.put(key, file, {
+    httpMetadata: { contentType: file.type },
+  });
+
+  const metadata = await getMediaMetadata(env, key);
+  if (
+    !metadata ||
+    metadata.size !== file.size ||
+    metadata.contentType !== file.type
+  ) {
+    await deleteMediaObject(env, key).catch(() => undefined);
+    throw new HttpError(502, '文件校验失败');
+  }
+
+  return ok(
+    {
+      key,
+      url: mediaUrl(env, key),
+      contentType: file.type,
+      size: file.size,
+    },
+    { status: 201 },
+  );
+}
+
 export async function handleAdminApi(
   request: Request,
   env: Env,
   url: URL,
 ): Promise<Response> {
+  const { pathname } = url;
+  const method = request.method;
+  const directMatch = pathname.match(
+    /^\/api\/admin\/media\/direct\/(.+)$/,
+  );
+  if (directMatch && method === 'PUT') {
+    await requireAdmin(request, env);
+    assertSameOrigin(request);
+    return directMediaUpload(
+      request,
+      env,
+      decodeURIComponent(directMatch[1]),
+    );
+  }
+  if (
+    pathname.startsWith('/api/admin/media/') &&
+    method === 'DELETE'
+  ) {
+    await requireAdmin(request, env);
+    assertSameOrigin(request);
+    const key = assertUploadKey(
+      env,
+      decodeURIComponent(
+        pathname.slice('/api/admin/media/'.length),
+      ),
+    );
+    await deleteMediaObject(env, key);
+    return ok({ key });
+  }
   return adminApi(request, env, url);
 }
