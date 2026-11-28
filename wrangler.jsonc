@@ -30,6 +30,12 @@
       "database_id": "0e390896-62c4-45e0-a82a-57d92caffc31"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "photoblock-media"
+    }
+  ],
   "observability": {
     "enabled": true
   }
