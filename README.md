@@ -114,3 +114,4 @@ pnpm exec wrangler secret put ALIYUN_OSS_ACCESS_KEY_SECRET
 不要提交 `.env`、`.dev.vars` 或 Cloudflare API Token。
 旧后端管理员密码通过 `ADMIN_BOOTSTRAP_PASSWORD` 环境变量初始化，
 不再创建固定默认密码。
+<!-- chore: trigger Cloudflare build -->
