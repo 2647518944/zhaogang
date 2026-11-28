@@ -28,9 +28,47 @@ export interface Fetcher {
   fetch(request: Request): Promise<Response>;
 }
 
+export interface R2Object {
+  key: string;
+  size: number;
+  httpEtag: string;
+  httpMetadata?: {
+    contentType?: string;
+  };
+  range?: {
+    offset: number;
+    length: number;
+  };
+  writeHttpMetadata(headers: Headers): void;
+}
+
+export interface R2ObjectBody extends R2Object {
+  body: ReadableStream;
+}
+
+export interface R2Bucket {
+  get(
+    key: string,
+    options?: {
+      range?: Headers;
+      onlyIf?: Headers;
+    },
+  ): Promise<R2ObjectBody | null>;
+  head(key: string): Promise<R2Object | null>;
+  put(
+    key: string,
+    value: ArrayBuffer | Blob | ReadableStream | string,
+    options?: {
+      httpMetadata?: { contentType?: string };
+    },
+  ): Promise<R2Object>;
+  delete(key: string): Promise<void>;
+}
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  MEDIA_BUCKET: R2Bucket;
   MEDIA_BASE_URL: string;
   ALIYUN_OSS_REGION: string;
   ALIYUN_OSS_BUCKET: string;
