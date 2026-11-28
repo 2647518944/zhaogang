@@ -225,32 +225,6 @@ async function publicApi(
   throw new HttpError(404, '接口不存在');
 }
 
-async function serveMedia(
-  request: Request,
-  env: Env,
-  url: URL,
-): Promise<Response> {
-  const key = decodeURIComponent(
-    url.pathname.slice('/media/'.length),
-  );
-  if (!key || key.startsWith('/') || key.includes('..')) {
-    return new Response('Not found', { status: 404 });
-  }
-
-  const signed = await createOssSignedUrl(
-    env,
-    key,
-    request.method === 'HEAD' ? 'HEAD' : 'GET',
-    { expiresSeconds: 10 * 60 },
-  );
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: signed.url,
-      'cache-control': 'private, no-store',
-    },
-  });
-}
 
 function escapeXml(value: string): string {
   return value
@@ -385,3 +359,74 @@ export default {
     }
   },
 };
+async function serveMedia(
+  request: Request,
+  env: Env,
+  url: URL,
+): Promise<Response> {
+  const key = decodeURIComponent(
+    url.pathname.slice('/media/'.length),
+  );
+  if (!key || key.startsWith('/') || key.includes('..')) {
+    return new Response('Not found', { status: 404 });
+  }
+
+  if (request.method === 'HEAD') {
+    const head = await env.MEDIA_BUCKET.head(key);
+    if (head) {
+      const headers = new Headers();
+      head.writeHttpMetadata(headers);
+      headers.set('etag', head.httpEtag);
+      headers.set('content-length', String(head.size));
+      headers.set('cache-control', 'public, max-age=3600');
+      return new Response(null, { headers });
+    }
+  } else {
+    const object = await env.MEDIA_BUCKET.get(key, {
+      range: request.headers,
+      onlyIf: request.headers,
+    });
+    if (object) {
+      const headers = new Headers();
+      object.writeHttpMetadata(headers);
+      headers.set('etag', object.httpEtag);
+      headers.set('accept-ranges', 'bytes');
+      headers.set('cache-control', 'public, max-age=3600');
+      if (!object.body) {
+        const status =
+          request.headers.get('if-none-match') ||
+          request.headers.get('if-modified-since')
+            ? 304
+            : 412;
+        return new Response(null, { status, headers });
+      }
+      let status = 200;
+      if (object.range && 'offset' in object.range) {
+        const { offset, length } = object.range;
+        headers.set(
+          'content-range',
+          `bytes ${offset}-${offset + length - 1}/${object.size}`,
+        );
+        headers.set('content-length', String(length));
+        status = 206;
+      } else {
+        headers.set('content-length', String(object.size));
+      }
+      return new Response(object.body, { status, headers });
+    }
+  }
+
+  const signed = await createOssSignedUrl(
+    env,
+    key,
+    request.method === 'HEAD' ? 'HEAD' : 'GET',
+    { expiresSeconds: 10 * 60 },
+  );
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: signed.url,
+      'cache-control': 'private, no-store',
+    },
+  });
+}
