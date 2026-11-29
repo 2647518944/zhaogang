@@ -114,7 +114,7 @@ const Nav = () => {
                     'text-xs font-medium tracking-[0.16em] transition-colors hover:text-primary lg:text-sm',
                     isNavActive(item.to)
                       ? 'text-primary'
-                      : 'text-foreground/75',
+                      : 'text-foreground/85',
                   )}
                 >
                   {item.label}
@@ -170,7 +170,7 @@ const Nav = () => {
                       'w-full py-3.5 text-left text-sm font-medium tracking-[0.14em] transition-colors hover:text-primary',
                       isNavActive(item.to)
                         ? 'text-primary'
-                        : 'text-foreground/75',
+                        : 'text-foreground/85',
                     )}
                   >
                     {item.label}
@@ -594,34 +594,91 @@ const Footer = () => {
   ];
 
   return (
-    <footer className="border-t border-border bg-background">
-      <div className="mx-auto max-w-7xl px-6 md:px-12">
-        <div className="grid gap-6 py-7 text-xs leading-7 text-muted-foreground md:grid-cols-[1fr_auto] md:items-end">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-8">
-            <div className="space-y-1">
-              {cooperationEmail && (
-                <p>
-                  商业合作：邮箱
+    <footer className="bg-card">
+      <div className="mx-auto max-w-7xl px-6 py-12 md:px-12 md:py-16">
+        <div
+          className={cn(
+            'grid gap-10 md:gap-12',
+            cooperationEmail || cooperationPhone
+              ? 'md:grid-cols-[1.6fr_1fr_1fr_1fr]'
+              : 'md:grid-cols-[1.6fr_1fr_1fr]',
+          )}
+        >
+          {/* 品牌区 */}
+          <div className="flex flex-col items-start gap-4">
+            <img
+              src={brandLogo}
+              alt="鹿野摄影"
+              className="brand-logo -ml-[17px] h-8 w-auto"
+            />
+            {homepageCopy?.footerCopyright?.trim() && (
+              <p className="text-left text-sm tracking-[0.08em] text-foreground/55">
+                {homepageCopy.footerCopyright}
+              </p>
+            )}
+          </div>
+
+          {/* 网站导航 */}
+          <div>
+            <h4 className="mb-5 text-xs font-medium tracking-[0.22em] text-foreground/85">
+              网站导航
+            </h4>
+            <ul className="space-y-3">
+              {primaryNavItems.map((item) => (
+                <li key={item.to}>
                   <UniversalLink
-                    to={`mailto:${cooperationEmail}`}
-                    className="ml-2 text-foreground/75 transition-colors hover:text-primary"
+                    to={item.to}
+                    className="text-sm tracking-[0.06em] text-foreground/55 transition-colors hover:text-primary"
                   >
-                    {cooperationEmail}
+                    {item.label}
                   </UniversalLink>
-                </p>
-              )}
-              {cooperationPhone && (
-                <p>
-                  联系电话：
-                  <UniversalLink
-                    to={`tel:${cooperationPhone}`}
-                    className="ml-2 text-foreground/75 transition-colors hover:text-primary"
-                  >
-                    {cooperationPhone}
-                  </UniversalLink>
-                </p>
-              )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* 商业合作 */}
+          {(cooperationEmail || cooperationPhone) && (
+            <div>
+              <h4 className="mb-5 text-xs font-medium tracking-[0.22em] text-foreground/85">
+                商业合作
+              </h4>
+              <div className="space-y-4 text-left text-sm tracking-[0.06em] text-foreground/55">
+                {cooperationEmail && (
+                  <div>
+                    <p className="text-xs tracking-[0.16em] text-foreground/45">
+                      邮箱
+                    </p>
+                    <UniversalLink
+                      to={`mailto:${cooperationEmail}`}
+                      className="mt-1.5 block text-left text-sm text-foreground/75 transition-colors hover:text-primary"
+                    >
+                      {cooperationEmail}
+                    </UniversalLink>
+                  </div>
+                )}
+                {cooperationPhone && (
+                  <div>
+                    <p className="text-xs tracking-[0.16em] text-foreground/45">
+                      电话
+                    </p>
+                    <UniversalLink
+                      to={`tel:${cooperationPhone}`}
+                      className="mt-1.5 block text-left text-sm text-foreground/75 transition-colors hover:text-primary"
+                    >
+                      {cooperationPhone}
+                    </UniversalLink>
+                  </div>
+                )}
+              </div>
             </div>
+          )}
+
+          {/* 关注我们 */}
+          <div>
+            <h4 className="mb-5 text-xs font-medium tracking-[0.22em] text-foreground/85">
+              关注我们
+            </h4>
             <div className="flex items-center gap-2.5">
               {socialQrItems.map((item) => {
                 const Icon = item.icon;
@@ -654,10 +711,10 @@ const Footer = () => {
                       }
                       onFocus={() => setActiveQr(item.key)}
                       className={cn(
-                        'flex h-10 w-10 items-center justify-center border transition-all duration-300',
+                        'flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-300',
                         isActive
                           ? 'border-primary/70 bg-primary/10 text-primary'
-                          : 'border-border bg-card text-foreground/65 hover:border-primary/60 hover:text-primary',
+                          : 'border-foreground/15 bg-background text-foreground/65 hover:border-primary/60 hover:text-primary',
                       )}
                     >
                       <Icon size={19} />
@@ -667,25 +724,21 @@ const Footer = () => {
               })}
             </div>
           </div>
+        </div>
 
-          <div className="md:text-right">
-            {homepageCopy?.footerCopyright?.trim() && (
-              <p>{homepageCopy.footerCopyright}</p>
-            )}
-            <p className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground/55">
-              © {currentYear} Atopos鹿野
-            </p>
-            <p className="mt-1">
-              <UniversalLink
-                to="https://beian.miit.gov.cn/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-mono text-[10px] tracking-[0.08em] text-muted-foreground/55 transition-colors hover:text-primary"
-              >
-                赣ICP备2026004191号-1
-              </UniversalLink>
-            </p>
-          </div>
+        {/* 底栏 */}
+        <div className="mt-10 flex flex-col items-center gap-2 md:flex-row md:justify-center md:gap-8">
+          <p className="text-xs tracking-[0.1em] text-foreground/40">
+            © {currentYear} Atopos鹿野
+          </p>
+          <UniversalLink
+            to="https://beian.miit.gov.cn/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs tracking-[0.1em] text-foreground/40 transition-colors hover:text-primary"
+          >
+            赣ICP备2026004191号-1
+          </UniversalLink>
         </div>
       </div>
     </footer>

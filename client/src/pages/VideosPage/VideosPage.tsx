@@ -118,15 +118,15 @@ const VideosPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
-        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
+        <h1 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.06em] sm:text-4xl md:text-5xl">
           {selectedCategory ? selectedCategory.nameZh : '全部作品'}
         </h1>
         {selectedCategory?.description ? (
-          <p className="mx-auto mt-4 max-w-xl text-base text-muted-foreground md:text-lg">
+          <p className="mx-auto mt-4 max-w-xl text-base tracking-[0.08em] text-foreground/60 md:text-lg">
             {selectedCategory.description}
           </p>
         ) : (
-          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+          <p className="mt-4 text-base tracking-[0.08em] text-foreground/60 md:text-lg">
             动态影像与短片合集
           </p>
         )}
@@ -136,10 +136,10 @@ const VideosPage: React.FC = () => {
         <button
           type="button"
           onClick={() => handleCategoryClick(null)}
-          className={`rounded-sm border px-5 py-2 text-sm transition-all duration-300 ${
+          className={`rounded-full border px-5 py-2 text-sm transition-all duration-300 ${
             selectedCategoryId === null
-              ? 'border-primary bg-primary/5 text-primary'
-              : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-foreground/25 text-foreground/70 hover:border-foreground/70 hover:text-foreground'
           }`}
         >
           全部

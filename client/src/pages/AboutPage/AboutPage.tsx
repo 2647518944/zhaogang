@@ -117,11 +117,11 @@ const AboutPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
-        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl">
+        <h1 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.06em] sm:text-4xl md:text-5xl">
           {copy.profileStageName || copy.profileName || '个人档案'}
         </h1>
         {copy.aboutTitle.trim() && (
-          <p className="mt-4 text-base text-muted-foreground md:text-lg">
+          <p className="mt-4 text-base tracking-[0.08em] text-foreground/60 md:text-lg">
             {copy.aboutTitle}
           </p>
         )}
@@ -210,7 +210,7 @@ const AboutPage: React.FC = () => {
 
           {copy.aboutQuote && (
             <blockquote className="mt-10 border-l-2 border-primary pl-6">
-              <p className="font-display text-xl italic text-foreground md:text-2xl">
+              <p className="font-display text-xl text-foreground md:text-2xl">
                 {copy.aboutQuote}
               </p>
               {copy.aboutQuoteAuthor && (

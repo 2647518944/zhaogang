@@ -230,14 +230,14 @@ const SectionTitle: React.FC<{
     )}
   >
     {title?.trim() && (
-      <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
+      <h2 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.08em] sm:text-4xl md:text-[2.6rem]">
         {title}
-        {subTitle?.trim() && (
-          <span className="ml-3 text-base font-normal text-muted-foreground md:text-lg">
-            {subTitle}
-          </span>
-        )}
       </h2>
+    )}
+    {subTitle?.trim() && (
+      <p className="mt-3 font-sans text-sm font-normal tracking-[0.12em] text-foreground/60 md:text-base">
+        {subTitle}
+      </p>
     )}
   </div>
 );
@@ -537,7 +537,7 @@ const HeroSection: React.FC = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.7, ease: 'easeOut' }}
-          className="mt-6 font-display text-lg font-light italic text-foreground/80 md:text-xl 2xl:text-2xl"
+          className="mt-7 font-sans text-base font-medium tracking-[0.06em] text-foreground/85 md:text-lg 2xl:text-xl"
         >
           {copy.heroSlogan}
         </motion.p>
@@ -577,7 +577,7 @@ const HeroSection: React.FC = () => {
         >
           <UniversalLink
             to="/works/photos"
-            className="group inline-flex min-h-11 items-center justify-center gap-3 border border-primary bg-primary px-6 text-[10px] font-medium tracking-[0.24em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
+            className="group inline-flex min-h-11 items-center justify-center gap-3 rounded-full border border-primary bg-primary px-6 text-[10px] font-medium tracking-[0.24em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
           >
             进入作品
             <span className="transition-transform duration-300 group-hover:translate-x-1">
@@ -586,7 +586,7 @@ const HeroSection: React.FC = () => {
           </UniversalLink>
           <UniversalLink
             to="/about"
-            className="inline-flex min-h-11 items-center justify-center border border-foreground/20 bg-background/35 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/80 backdrop-blur-sm transition-all duration-300 hover:border-primary/60 hover:bg-background/55 hover:text-primary"
+            className="pill-btn min-h-11 px-6 text-[10px] font-medium tracking-[0.24em]"
           >
             了解摄影师
           </UniversalLink>
@@ -714,7 +714,7 @@ const FullscreenImageSection: React.FC = () => {
     return (
       <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
         <div className="mx-auto max-w-7xl px-6 text-center md:px-12">
-          <h2 className="text-balance font-display text-2xl font-light italic text-foreground/80 sm:text-3xl md:text-5xl">
+          <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
             「{copy.imageWorksTitle}」
           </h2>
         </div>
@@ -731,7 +731,7 @@ const FullscreenImageSection: React.FC = () => {
     return (
       <section id="image-works" className="pt-24 pb-16 md:pt-32 md:pb-20">
         <div className="mx-auto mb-10 max-w-3xl px-6 text-center md:mb-12 md:px-12">
-          <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+          <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
             「{copy.imageWorksTitle}」
           </h2>
           <p className="mt-4 text-base text-muted-foreground md:text-lg">
@@ -772,7 +772,7 @@ const FullscreenImageSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+        <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
           「{copy.imageWorksTitle}」
         </h2>
         <p className="mt-4 text-base text-muted-foreground md:text-lg">
@@ -1097,7 +1097,7 @@ const VideoHeroSection: React.FC = () => {
             </span>
           </div>
           {copy.heroSlogan?.trim() && (
-            <h1 className="max-w-3xl text-balance font-display text-3xl font-light leading-[1.15] tracking-[0.04em] text-foreground sm:text-4xl md:text-5xl lg:text-6xl">
+            <h1 className="title-gradient max-w-3xl text-balance font-display text-3xl font-medium leading-[1.15] tracking-[0.06em] sm:text-4xl md:text-5xl lg:text-6xl">
               {copy.heroSlogan}
             </h1>
           )}
@@ -1244,19 +1244,17 @@ const ImageShowcaseSection: React.FC = () => {
           transition={motionTransition}
         >
           {copy.imageWorksTitle?.trim() && (
-            <h2 className="font-display text-2xl font-light tracking-[0.04em] text-foreground md:text-3xl">
+            <h2 className="title-gradient font-display text-2xl font-medium tracking-[0.08em] md:text-3xl">
               {copy.imageWorksTitle}
             </h2>
           )}
         </motion.div>
         <UniversalLink
           to="/works/photos"
-          className="group inline-flex w-fit items-center gap-3 text-[10px] font-medium tracking-[0.2em] text-foreground/55 transition-colors hover:text-primary"
+          className="pill-btn px-5 py-2 text-[10px] font-medium tracking-[0.2em]"
         >
           查看全部图片
-          <span className="transition-transform duration-300 group-hover:translate-x-1">
-            →
-          </span>
+          <span>→</span>
         </UniversalLink>
       </div>
 
@@ -1458,7 +1456,7 @@ const SelectedSeriesSection: React.FC = () => {
         className="relative z-10 mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
         {copy.imageSeriesTitle?.trim() && (
-          <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+          <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
             「{copy.imageSeriesTitle}」
           </h2>
         )}
@@ -1516,7 +1514,7 @@ const SelectedSeriesSection: React.FC = () => {
                     {series.artworkCount || 0} works
                     {series.yearStart ? ` · ${series.yearStart}${series.yearEnd ? `–${series.yearEnd}` : ''}` : ''}
                   </p>
-                  <h3 className="mt-2 font-display text-2xl font-light italic text-white drop-shadow-md transition-transform duration-500 md:text-4xl group-hover:translate-y-[-2px]">
+                  <h3 className="mt-2 font-display text-2xl font-medium text-white drop-shadow-md transition-transform duration-500 md:text-4xl group-hover:translate-y-[-2px]">
                     {series.titleEn}
                   </h3>
                   <p className="mt-1 text-sm text-white/80 drop-shadow-sm md:text-base">
@@ -1731,7 +1729,7 @@ const VideoSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="relative z-10 mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <h2 className="text-balance font-display text-2xl font-light text-foreground sm:text-3xl md:text-5xl">
+        <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
           {videoTitle}
         </h2>
         {videoDescription && (
@@ -1899,7 +1897,7 @@ const VideoSeriesSection: React.FC = () => {
         className="mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
         {copy.videoSeriesTitle?.trim() && (
-          <h2 className="text-balance font-display text-2xl font-light italic text-foreground sm:text-3xl md:text-5xl">
+          <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
             「{copy.videoSeriesTitle}」
           </h2>
         )}
@@ -1959,7 +1957,7 @@ const VideoSeriesSection: React.FC = () => {
                       ? ` — ${series.yearEnd}`
                       : ''}
                   </p>
-                  <h3 className="mt-2 font-display text-2xl font-light md:text-3xl">
+                  <h3 className="mt-2 font-display text-2xl font-medium tracking-[0.04em] md:text-3xl">
                     {series.titleZh}
                   </h3>
                   <p className="mt-1 text-sm text-white/70">{series.titleEn}</p>
@@ -2047,7 +2045,7 @@ const MoreVideoSeriesSection: React.FC = () => {
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-foreground/70 via-foreground/10 to-transparent transition-opacity duration-500 group-hover:from-foreground/80" />
                 <div className="absolute bottom-0 left-0 right-0 z-10 block p-6 text-white">
-                  <h3 className="font-display text-2xl font-light md:text-3xl">
+                  <h3 className="font-display text-2xl font-medium tracking-[0.04em] md:text-3xl">
                     {series.titleEn}
                   </h3>
                   <div className="mt-1 flex items-center justify-between">
@@ -2139,7 +2137,7 @@ const MoreImageSeriesSection: React.FC = () => {
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-foreground/70 via-foreground/10 to-transparent transition-opacity duration-500 group-hover:from-foreground/80" />
                 <div className="absolute bottom-0 left-0 right-0 z-10 block p-6 text-white">
-                  <h3 className="font-display text-2xl font-light md:text-3xl">
+                  <h3 className="font-display text-2xl font-medium tracking-[0.04em] md:text-3xl">
                     {series.titleEn}
                   </h3>
                   <div className="mt-1 flex items-center justify-between">
@@ -2217,13 +2215,96 @@ const StatsSection: React.FC = () => {
 const JourneySection: React.FC = () => {
   const copy = useHomepageCopy();
   const entries = buildJourneyEntries(copy);
+  const marqueeRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // 悬浮驱动：中轴左侧向左滚动，中轴右侧向右滚动；速度随离轴距离增大，松开后缓缓停下
+  useEffect(() => {
+    const marquee = marqueeRef.current;
+    const track = trackRef.current;
+    if (!marquee || !track) return;
+
+    const MAX_SPEED = 90; // px/s，边缘最快
+    let half = 0;
+    let pos = 0;
+    let dir = 0;
+    let targetSpeed = 0;
+    let currentSpeed = 0;
+    let raf = 0;
+    let lastTs = 0;
+    let reduced = false;
+
+    const apply = () => {
+      track.style.transform = `translate3d(${pos}px, 0, 0)`;
+    };
+    const measure = () => {
+      half = track.scrollWidth / 2;
+      pos = -half;
+      apply();
+    };
+    measure();
+
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reduced = media.matches;
+    const onMediaChange = () => {
+      reduced = media.matches;
+    };
+    media.addEventListener('change', onMediaChange);
+
+    const onMove = (event: PointerEvent) => {
+      const rect = marquee.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const dx = event.clientX - (rect.left + rect.width / 2);
+      const halfW = rect.width / 2;
+      const dead = halfW * 0.06;
+      const distance = Math.abs(dx);
+      if (distance <= dead) {
+        dir = 0;
+        targetSpeed = 0;
+        return;
+      }
+      dir = dx < 0 ? 1 : -1;
+      const intensity = Math.min((distance - dead) / (halfW - dead), 1);
+      targetSpeed = MAX_SPEED * intensity;
+    };
+    const onLeave = () => {
+      dir = 0;
+      targetSpeed = 0;
+    };
+
+    const loop = (ts: number) => {
+      const dt = Math.min((ts - lastTs || 0) / 1000, 0.1);
+      lastTs = ts;
+      currentSpeed += (targetSpeed - currentSpeed) * 0.09;
+      if (!reduced && Math.abs(currentSpeed) > 0.05 && half > 0) {
+        pos += dir * currentSpeed * dt;
+        if (pos < -half) pos += half;
+        else if (pos > 0) pos -= half;
+        apply();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    marquee.addEventListener('pointermove', onMove);
+    marquee.addEventListener('pointerleave', onLeave);
+    window.addEventListener('resize', measure);
+    raf = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      marquee.removeEventListener('pointermove', onMove);
+      marquee.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('resize', measure);
+      media.removeEventListener('change', onMediaChange);
+    };
+  }, []);
 
   if (entries.length === 0) return null;
 
   return (
     <section
       id="journey"
-      className="overflow-hidden border-y border-border/70 bg-background py-24 md:py-32"
+      className="overflow-hidden bg-background py-24 md:py-32"
     >
       <SectionMotif variant="canyon" />
       <div className="relative z-10 mx-auto max-w-7xl px-6 md:px-12">
@@ -2235,46 +2316,47 @@ const JourneySection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-14 md:mb-20"
         >
-          <h2 className="text-center font-display text-3xl font-light md:text-5xl">
+          <h2 className="title-gradient text-center font-display text-3xl font-medium tracking-[0.08em] md:text-5xl">
             时间历程
           </h2>
         </motion.div>
       </div>
 
-      <div className="relative z-10 overflow-x-auto pb-4">
+      <div
+        ref={marqueeRef}
+        className="journey-marquee relative z-10 cursor-ew-resize"
+      >
         <div
-          className="relative mx-auto grid min-w-[980px] max-w-[1500px] px-12"
-          style={{
-            gridTemplateColumns: `repeat(${entries.length}, minmax(130px, 1fr))`,
-          }}
+          ref={trackRef}
+          className="journey-marquee-track flex w-max items-stretch"
         >
-          <span className="absolute left-12 right-12 top-[76px] border-t border-dashed border-primary/35" />
-          {entries.map((entry, index) => (
-            <motion.article
-              key={`${entry.year}-${entry.category}-${entry.text}`}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-80px 0px' }}
-              transition={{
-                duration: 0.6,
-                delay: index * 0.06,
-                ease: 'easeOut',
-              }}
-              className="relative min-h-[300px] origin-top border-r border-border/35 px-5 transition-[transform,background-color] duration-300 ease-out last:border-r-0 hover:z-10 hover:scale-[1.025] hover:bg-foreground/[0.025] will-change-transform"
+          {[0, 1].map((copyIndex) => (
+            <div
+              key={copyIndex}
+              aria-hidden={copyIndex === 1}
+              className="relative flex shrink-0 px-12"
             >
-              <div className="mb-9 flex items-center justify-between">
-                <span className="font-display text-3xl font-light text-primary/80 md:text-4xl">
-                  {entry.year}
-                </span>
-                <span className="font-mono text-[8px] tracking-[0.22em] text-muted-foreground/50">
-                  {entry.category}
-                </span>
-              </div>
-              <span className="absolute right-5 top-[69px] h-3 w-3 rotate-45 border border-primary/70 bg-background" />
-              <p className="timeline-copy max-h-[190px] font-display text-base leading-7 tracking-[0.16em] text-foreground/72 md:text-lg">
-                {entry.text}
-              </p>
-            </motion.article>
+              <span className="absolute left-12 right-12 top-[76px] border-t border-dashed border-primary/35" />
+              {entries.map((entry) => (
+                <article
+                  key={`${copyIndex}-${entry.year}-${entry.category}-${entry.text}`}
+                  className="relative min-h-[300px] w-[200px] shrink-0 border-r border-border/35 px-5 transition-[transform,background-color] duration-300 ease-out last:border-r-0 hover:z-10 hover:scale-[1.025] hover:bg-foreground/[0.025] will-change-transform"
+                >
+                  <div className="mb-9 flex items-center justify-between">
+                    <span className="font-display text-3xl font-light text-primary/80 md:text-4xl">
+                      {entry.year}
+                    </span>
+                    <span className="font-mono text-[8px] tracking-[0.22em] text-muted-foreground/50">
+                      {entry.category}
+                    </span>
+                  </div>
+                  <span className="absolute right-5 top-[69px] h-3 w-3 rotate-45 border border-primary/70 bg-background" />
+                  <p className="timeline-copy max-h-[190px] font-display text-base leading-7 tracking-[0.16em] text-foreground/72 md:text-lg">
+                    {entry.text}
+                  </p>
+                </article>
+              ))}
+            </div>
           ))}
         </div>
       </div>
@@ -2298,7 +2380,7 @@ const MapSection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-12 text-center md:mb-16"
         >
-          <h2 className="font-display text-2xl font-medium leading-tight md:text-4xl">
+          <h2 className="title-gradient font-display text-2xl font-medium leading-tight tracking-[0.06em] md:text-4xl">
             光影足迹
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[color:var(--text)] opacity-60 md:text-base">
@@ -2352,13 +2434,13 @@ const CTASection: React.FC = () => {
           transition={{ duration: 0.8, ease: 'easeOut' }}
         >
           {copy.ctaTitle?.trim() && (
-            <h2 className="text-balance font-display text-2xl font-light leading-tight text-foreground md:text-4xl">
+            <h2 className="title-gradient text-balance font-display text-2xl font-medium leading-tight tracking-[0.06em] md:text-4xl">
               {copy.ctaTitle}
             </h2>
           )}
 
           {copy.ctaSubtitle?.trim() && (
-            <p className="mt-6 font-display text-lg italic text-muted-foreground md:text-xl">
+            <p className="mt-6 font-display text-lg text-foreground/60 md:text-xl">
               {copy.ctaSubtitle}
             </p>
           )}

@@ -266,10 +266,10 @@ const JourneyPage: React.FC = () => {
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 text-center"
       >
-        <h1 className="font-display text-3xl font-light md:text-5xl">
+        <h1 className="title-gradient font-display text-3xl font-medium tracking-[0.06em] md:text-5xl">
           时间历程
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-muted-foreground">
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 tracking-[0.08em] text-foreground/60">
           回望每一次选择、相遇与被光照亮的时刻。
         </p>
       </motion.header>

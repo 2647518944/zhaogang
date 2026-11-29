@@ -109,10 +109,10 @@ const SeriesDetailPage: React.FC = () => {
 
       {/* Header */}
       <header className="mb-16 md:mb-24">
-        <h1 className="text-balance font-display text-3xl leading-[1.08] tracking-tight text-foreground sm:text-4xl md:text-6xl lg:text-7xl">
+        <h1 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.06em] sm:text-4xl md:text-5xl">
           {series.titleEn}
         </h1>
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-muted-foreground md:mt-6">
+        <div className="mt-4 flex flex-wrap items-center gap-4 text-foreground/60 md:mt-6">
           <span className="text-base md:text-lg">{series.titleZh}</span>
           {yearRange && (
             <span className="tnum text-sm">· {yearRange}</span>
@@ -122,7 +122,7 @@ const SeriesDetailPage: React.FC = () => {
           </span>
         </div>
         {series.description && (
-          <p className="mt-8 max-w-2xl text-base leading-relaxed text-foreground/80 md:text-lg">
+          <p className="mt-8 max-w-2xl text-base leading-relaxed text-foreground/75 md:text-lg">
             {series.description}
           </p>
         )}

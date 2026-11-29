@@ -121,7 +121,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         margin-left: -12px;
         margin-top: -12px;
         border-radius: 50%;
-        background-color: hsl(28, 45%, 40%);
+        background-color: hsl(45, 100%, 50%);
         opacity: 0.35;
         animation: amap-marker-pulse 2.4s ease-out infinite;
       `;
@@ -133,7 +133,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         height: 12px;
         margin: 1px;
         border-radius: 50%;
-        background-color: hsl(28, 45%, 40%);
+        background-color: hsl(45, 100%, 50%);
         box-shadow: 0 0 0 2px hsla(30, 8%, 97%, 0.92), 0 1px 3px rgba(0,0,0,0.2);
         transition: transform 0.25s ease, box-shadow 0.25s ease;
       `;
@@ -166,6 +166,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
     if (markersRef.current.length > 0) {
       map.setFitView(markersRef.current, false, [80, 80, 80, 80]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, markers]);
 
   const handleToggle3D = () => {
@@ -244,10 +245,15 @@ const TravelMap: React.FC<Props> = ({ className }) => {
   return (
     <div className={`relative w-full ${className || ''}`}>
       <div
-        className="relative w-full overflow-hidden rounded-sm border border-[color:var(--border)]"
+        className="relative w-full overflow-hidden rounded-sm border border-foreground/15"
         style={{ height: 480 }}
       >
         <div ref={mapRef} className="w-full h-full" />
+        {/* 地图内衬描边：明确地图边界 */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-2 z-[5] rounded-[1px] border border-primary/15"
+        />
         {loadError && (
           <div className="absolute inset-0 flex items-center justify-center bg-[color:var(--bg)] text-sm text-[color:var(--text)] opacity-70">
             地图加载失败：{loadError}
@@ -419,8 +425,8 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           {!mapReady
             ? '加载中...'
             : markers.length === 0
-            ? '暂无地点数据'
-            : `${markers.length} 个地点 · ${is3D ? '3D 山河地形' : '2D 平面地图'}`}
+              ? '暂无地点数据'
+              : `${markers.length} 个地点 · ${is3D ? '3D 山河地形' : '2D 平面地图'}`}
         </span>
       </div>
 

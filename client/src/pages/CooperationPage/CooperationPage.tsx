@@ -43,7 +43,7 @@ const CooperationPage: React.FC = () => {
     <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
       <header className="mb-16 text-center md:mb-20">
         {copy.cooperationTitle.trim() && (
-          <h1 className="text-balance font-display text-3xl leading-[1.1] tracking-tight text-foreground sm:text-4xl md:text-6xl">
+          <h1 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.06em] sm:text-4xl md:text-5xl">
             {copy.cooperationTitle}
           </h1>
         )}
