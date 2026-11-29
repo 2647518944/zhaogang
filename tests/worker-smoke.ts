@@ -123,6 +123,47 @@ function createOssFetchAdapter() {
   };
 }
 
+function createMediaBucketAdapter() {
+  const objects = new Map<
+    string,
+    {
+      body: Uint8Array;
+      contentType: string;
+    }
+  >();
+
+  return {
+    objects,
+    async put(
+      key: string,
+      value: ArrayBuffer | Blob | string,
+      options: { httpMetadata?: { contentType?: string } } = {},
+    ) {
+      const body =
+        value instanceof Blob
+          ? new Uint8Array(await value.arrayBuffer())
+          : value instanceof ArrayBuffer
+            ? new Uint8Array(value)
+            : new TextEncoder().encode(value);
+      objects.set(key, {
+        body,
+        contentType: options.httpMetadata?.contentType ?? '',
+      });
+    },
+    async head(key: string) {
+      const object = objects.get(key);
+      if (!object) return null;
+      return {
+        size: object.body.byteLength,
+        httpMetadata: { contentType: object.contentType },
+      };
+    },
+    async delete(key: string) {
+      objects.delete(key);
+    },
+  };
+}
+
 async function jsonResponse(response: Response) {
   return (await response.json()) as {
     success: boolean;
@@ -146,6 +187,7 @@ async function main() {
   }
 
   const oss = createOssFetchAdapter();
+  const mediaBucket = createMediaBucketAdapter();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = oss.fetch;
   const assets = {
@@ -157,6 +199,7 @@ async function main() {
   const env = {
     DB: db,
     ASSETS: assets,
+    MEDIA_BUCKET: mediaBucket,
     MEDIA_BASE_URL: '',
     ALIYUN_OSS_REGION: 'oss-cn-shanghai',
     ALIYUN_OSS_BUCKET: 'photoblock-media',
@@ -237,14 +280,21 @@ async function main() {
   });
   const signed = await jsonResponse(signResponse);
   assert.equal(signResponse.status, 200);
-  assert.match(signed.data.uploadUrl, /^https:\/\/photoblock-media\./);
+  assert.match(
+    signed.data.uploadUrl,
+    /^http:\/\/localhost\/api\/admin\/media\/direct\//,
+  );
 
-  const putResponse = await fetch(signed.data.uploadUrl, {
-    method: 'PUT',
-    headers: signed.data.headers,
-    body: imageBytes,
-  });
+  const putResponse = await request(
+    new URL(signed.data.uploadUrl).pathname,
+    {
+      method: 'PUT',
+      headers: { ...adminHeaders, ...signed.data.headers },
+      body: imageBytes,
+    },
+  );
   assert.equal(putResponse.status, 200);
+  assert.equal(mediaBucket.objects.has(signed.data.key), true);
 
   const uploadResponse = await request('/api/admin/media/confirm', {
     method: 'POST',
@@ -402,7 +452,7 @@ async function main() {
     },
   );
   assert.equal(deleteMediaResponse.status, 200);
-  assert.equal(oss.objects.has(upload.data.key), false);
+  assert.equal(mediaBucket.objects.has(upload.data.key), false);
 
   const logoutResponse = await request('/api/admin/logout', {
     method: 'POST',
