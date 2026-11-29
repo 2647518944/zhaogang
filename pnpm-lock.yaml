@@ -232,8 +232,8 @@ importers:
         specifier: ^6.1.0
         version: 6.1.0
       echarts-for-react:
-        specifier: ~3.0.2
-        version: 3.0.7(echarts@6.1.0)(react@19.3.1)
+        specifier: 3.0.6
+        version: 3.0.6(echarts@6.1.0)(react@19.3.1)
       embla-carousel-react:
         specifier: ^8.6.0
         version: 8.6.0(react@19.3.1)
@@ -4523,9 +4523,8 @@ packages:
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
 
-  echarts-for-react@3.0.7:
+  echarts-for-react@3.0.6:
     resolution: {integrity: sha512-4zqLgTGWS3JvkQDXjzkR1k1CHRdpd6by0988TWMJgnvDytegWLbeP/VNZmMa+0VJx2eD7Y632bi2JquXDgiGJg==, tarball: https://registry.npmmirror.com/echarts-for-react/-/echarts-for-react-3.0.6.tgz}
-    deprecated: '[WARNING] Use 3.0.6 instead of 3.0.7, reason: antv-block list, redirect to last clean version before 2026-05-19'
     peerDependencies:
       echarts: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0
       react: ^15.0.0 || >=16.0.0
@@ -8581,7 +8580,7 @@ snapshots:
       core-js: 3.51.0
       dotenv: 16.6.1
       echarts: 6.1.0
-      echarts-for-react: 3.0.7(echarts@6.1.0)(react@19.3.1)
+      echarts-for-react: 3.0.6(echarts@6.1.0)(react@19.3.1)
       es-module-lexer: 1.7.0
       express: 4.22.3(supports-color@10.2.2)
       html-minifier-terser: 7.2.0
@@ -12079,7 +12078,7 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  echarts-for-react@3.0.7(echarts@6.1.0)(react@19.3.1):
+  echarts-for-react@3.0.6(echarts@6.1.0)(react@19.3.1):
     dependencies:
       echarts: 6.1.0
       fast-deep-equal: 3.1.3
