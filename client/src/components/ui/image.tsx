@@ -33,6 +33,8 @@ const SRC_ALLOWLIST = [
   '/aily/api/v1/files/static/',
 ];
 
+const MAX_RETRY = 2;
+
 function getClosestResolution(target: number): number {
   return DEFAULT_RESOLUTIONS.reduce((prev, curr) => {
     return Math.abs(curr - target) < Math.abs(prev - target) ? curr : prev;
@@ -176,6 +178,9 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
     ref,
   ) => {
     const [loaded, setLoaded] = React.useState(false);
+    const [retry, setRetry] = React.useState(0);
+    const [failed, setFailed] = React.useState(false);
+    const retryTimer = React.useRef<number | null>(null);
 
     const defaultFormat = React.useMemo(
       () => (supportWebp() ? 'webp' : undefined),
@@ -184,65 +189,48 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
 
     const actualLoading = priority ? 'eager' : loading ?? 'lazy';
 
+    // src 变化时重置加载/重试状态。
+    React.useEffect(() => {
+      setLoaded(false);
+      setRetry(0);
+      setFailed(false);
+    }, [src]);
+
+    React.useEffect(
+      () => () => {
+        if (retryTimer.current) window.clearTimeout(retryTimer.current);
+      },
+      [],
+    );
+
     const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
       setLoaded(true);
+      setFailed(false);
       rest.onLoad?.(e);
     };
 
-    const numericWidth = typeof width === 'number' ? width : undefined;
+    // 瞬时网络/代理断连时自动重试，避免预览永久停在加载态。
+    const handleError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+      rest.onError?.(e);
+      if (retry < MAX_RETRY) {
+        const next = retry + 1;
+        retryTimer.current = window.setTimeout(
+          () => setRetry(next),
+          250 * next,
+        );
+      } else {
+        setFailed(true);
+      }
+    };
 
+    const numericWidth = typeof width === 'number' ? width : undefined;
     const srcIsTos = typeof src === 'string' && isTargetSrc(src);
     const srcIsOss = typeof src === 'string' && isOssSrc(src, isOss);
 
-    // 既不在白名单也不是 OSS → 直接渲染（带渐入）
-    if (typeof src !== 'string' || (!srcIsTos && !srcIsOss)) {
-      return (
-        <div
-          className={cn(
-            'img-hover relative overflow-hidden',
-            fill && 'absolute inset-0 h-full w-full',
-          )}
-        >
-          {!loaded && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-muted/40">
-              <ShutterSpinner
-                size={28}
-                className="animate-spin text-primary/60"
-              />
-            </div>
-          )}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: loaded ? 1 : 0 }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
-            className={cn('h-full w-full', fill && 'h-full w-full')}
-          >
-            <img
-              {...rest}
-              ref={ref}
-              src={src}
-              width={width}
-              height={height}
-              sizes={sizes}
-              srcSet={userSrcSet}
-              alt={alt}
-              className={cn(
-                'h-full w-full bg-muted/30 object-cover',
-                fill && 'h-full w-full',
-                className,
-              )}
-              loading={actualLoading}
-              decoding={decoding}
-              onLoad={handleLoad}
-            />
-          </motion.div>
-        </div>
-      );
-    }
-
-    if (srcIsTos) {
-      // 白名单内 → 生成优化 srcSet
-      const srcSet =
+    let finalSrc = src;
+    let finalSrcSet = userSrcSet;
+    if (typeof src === 'string' && srcIsTos) {
+      finalSrcSet =
         userSrcSet ??
         buildSrcSet(
           src,
@@ -252,74 +240,30 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
           numericWidth,
           sizes,
         );
-
-      const baseSrc = applyParamsToUrl(src, {
+      finalSrc = applyParamsToUrl(src, {
         resize: numericWidth ? `w_${numericWidth}` : undefined,
         quality: `Q_${quality}`,
         format: format ?? defaultFormat,
       });
-
-      return (
-        <div
-          className={cn(
-            'img-hover relative overflow-hidden',
-            fill && 'absolute inset-0 h-full w-full',
-          )}
-        >
-          {!loaded && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-muted/40">
-              <ShutterSpinner
-                size={28}
-                className="animate-spin text-primary/60"
-              />
-            </div>
-          )}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: loaded ? 1 : 0 }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
-            className={cn('h-full w-full', fill && 'h-full w-full')}
-          >
-            <img
-              {...rest}
-              ref={ref}
-              src={baseSrc}
-              width={width}
-              height={height}
-              sizes={sizes}
-              srcSet={srcSet}
-              alt={alt}
-              className={cn(
-                'h-full w-full bg-muted/30 object-cover',
-                fill && 'h-full w-full',
-                className,
-              )}
-              loading={actualLoading}
-              decoding={decoding}
-              onLoad={handleLoad}
-            />
-          </motion.div>
-        </div>
-      );
+    } else if (typeof src === 'string' && srcIsOss) {
+      finalSrcSet =
+        userSrcSet ??
+        buildOssSrcSet(
+          src,
+          breakpoints,
+          format ?? (defaultFormat as ImageFormat),
+          quality,
+          numericWidth,
+          sizes,
+        );
+      finalSrc = applyOssParamsToUrl(src, {
+        resize: numericWidth ? `w_${numericWidth}` : undefined,
+        quality: `q_${quality}`,
+        format: format ?? defaultFormat,
+      });
     }
 
-    // OSS 图片 → 生成 OSS 优化 srcSet
-    const ossSrcSet =
-      userSrcSet ??
-      buildOssSrcSet(
-        src,
-        breakpoints,
-        format ?? (defaultFormat as ImageFormat),
-        quality,
-        numericWidth,
-        sizes,
-      );
-
-    const ossBaseSrc = applyOssParamsToUrl(src, {
-      resize: numericWidth ? `w_${numericWidth}` : undefined,
-      quality: `q_${quality}`,
-      format: format ?? defaultFormat,
-    });
+    const revealed = loaded || failed;
 
     return (
       <div
@@ -328,7 +272,7 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
           fill && 'absolute inset-0 h-full w-full',
         )}
       >
-        {!loaded && (
+        {!loaded && !failed && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-muted/40">
             <ShutterSpinner
               size={28}
@@ -338,28 +282,36 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
         )}
         <motion.div
           initial={{ opacity: 0 }}
-          animate={{ opacity: loaded ? 1 : 0 }}
+          animate={{ opacity: revealed ? 1 : 0 }}
           transition={{ duration: 0.6, ease: 'easeOut' }}
           className={cn('h-full w-full', fill && 'h-full w-full')}
         >
-          <img
-            {...rest}
-            ref={ref}
-            src={ossBaseSrc}
-            width={width}
-            height={height}
-            sizes={sizes}
-            srcSet={ossSrcSet}
-            alt={alt}
-            className={cn(
-              'h-full w-full bg-muted/30 object-cover',
-              fill && 'h-full w-full',
-              className,
-            )}
-            loading={actualLoading}
-            decoding={decoding}
-            onLoad={handleLoad}
-          />
+          {failed ? (
+            <div className="flex h-full w-full items-center justify-center bg-muted/30 text-xs text-muted-foreground">
+              图片加载失败
+            </div>
+          ) : (
+            <img
+              {...rest}
+              key={retry}
+              ref={ref}
+              src={finalSrc}
+              width={width}
+              height={height}
+              sizes={sizes}
+              srcSet={finalSrcSet}
+              alt={alt}
+              className={cn(
+                'h-full w-full bg-muted/30 object-cover',
+                fill && 'h-full w-full',
+                className,
+              )}
+              loading={actualLoading}
+              decoding={decoding}
+              onLoad={handleLoad}
+              onError={handleError}
+            />
+          )}
         </motion.div>
       </div>
     );

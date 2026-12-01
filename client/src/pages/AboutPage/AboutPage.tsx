@@ -5,8 +5,9 @@ import { getHomepageCopy } from '@client/src/api/portfolio';
 import { Image } from '@client/src/components/ui/image';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import type { HomepageCopy } from '@shared/api.interface';
+import { publicAsset } from '@client/src/lib/public-asset';
 
-const ARTIST_IMAGE_URL = '/images/artist-default.svg';
+const ARTIST_IMAGE_URL = publicAsset('/images/artist-default.svg');
 
 const DEFAULT_COPY: HomepageCopy = {
   heroMainTitle: '',

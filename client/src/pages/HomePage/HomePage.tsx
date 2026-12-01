@@ -19,8 +19,10 @@ import { useSiteStats } from '@client/src/hooks/useSiteStats';
 import { buildJourneyEntries } from '@client/src/utils/journey';
 import type { Artwork, Series, Category, HomepageCopy, HeroSlide } from '@shared/api.interface';
 
-const HERO_IMAGE_URL = '/images/hero-noir.svg';
-const ARTIST_IMAGE_URL = '/images/artist-default.svg';
+import { publicAsset } from '@client/src/lib/public-asset';
+
+const HERO_IMAGE_URL = publicAsset('/images/hero-noir.svg');
+const ARTIST_IMAGE_URL = publicAsset('/images/artist-default.svg');
 const HERO_THEME_TITLE = '光影诗篇';
 const HERO_THEME_SUBTITLE = 'The Poetry of Light';
 
@@ -865,21 +867,21 @@ type ShowcaseImage = {
 const PREVIEW_IMAGE_SLIDES: ShowcaseImage[] = [
   {
     id: 'preview-cinematic',
-    src: '/images/hero-cinematic.svg',
+    src: publicAsset('/images/hero-cinematic.svg'),
     title: '山雾晨曦',
     subtitle: '示例影像 · 上传作品后自动替换',
     isPlaceholder: true,
   },
   {
     id: 'preview-noir',
-    src: '/images/hero-noir.svg',
+    src: publicAsset('/images/hero-noir.svg'),
     title: '静默山脊',
     subtitle: '示例影像 · 上传作品后自动替换',
     isPlaceholder: true,
   },
   {
     id: 'preview-portrait',
-    src: '/images/artist-default.svg',
+    src: publicAsset('/images/artist-default.svg'),
     title: '光影肖像',
     subtitle: '示例影像 · 上传作品后自动替换',
     isPlaceholder: true,
@@ -1065,7 +1067,7 @@ const VideoHeroSection: React.FC = () => {
           />
         ) : (
           <Image
-            src="/images/hero-cinematic.svg"
+            src={publicAsset('/images/hero-cinematic.svg')}
             alt="视频作品封面"
             fill
             priority
@@ -1203,9 +1205,6 @@ const ImageShowcaseSection: React.FC = () => {
     },
     [items.length],
   );
-  const goPrev = () => goTo(activeIndex - 1);
-  const goNext = () => goTo(activeIndex + 1);
-
   const current = items[activeIndex];
   const previous = items[(activeIndex - 1 + items.length) % items.length];
   const next = items[(activeIndex + 1) % items.length];
@@ -1389,30 +1388,12 @@ const ImageShowcaseSection: React.FC = () => {
           </motion.button>
         )}
 
-        {items.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="上一张图片"
-              className="absolute left-1 top-1/2 z-40 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-foreground/20 bg-background/65 text-foreground/70 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary md:left-[21%] md:h-10 md:w-10"
-            >
-              <ChevronLeft size={18} strokeWidth={1.4} />
-            </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="下一张图片"
-              className="absolute right-1 top-1/2 z-40 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-foreground/20 bg-background/65 text-foreground/70 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary md:right-[21%] md:h-10 md:w-10"
-            >
-              <ChevronRight size={18} strokeWidth={1.4} />
-            </button>
-          </>
-        )}
       </div>
 
       <p className="mx-auto mt-3 max-w-[110rem] px-6 text-center font-mono text-[8px] uppercase tracking-[0.3em] text-foreground/30 md:px-12">
-        {isLoading ? 'Loading selected photography' : 'Use the arrows to explore'}
+        {isLoading
+          ? 'Loading selected photography'
+          : 'Click the edges to explore'}
       </p>
 
       <ImageLightbox
@@ -2003,7 +1984,7 @@ const MoreVideoSeriesSection: React.FC = () => {
         variants={fadeInUp}
         transition={{ duration: 0.7, ease: 'easeOut' }}
       >
-        <SectionTitle title={copy.videoCategoriesTitle} />
+        <SectionTitle title={copy.videoCategoriesTitle} align="center" />
       </motion.div>
 
       {isLoading && <CategorySkeleton />}
@@ -2095,7 +2076,7 @@ const MoreImageSeriesSection: React.FC = () => {
         variants={fadeInUp}
         transition={{ duration: 0.7, ease: 'easeOut' }}
       >
-        <SectionTitle title={copy.imageCategoriesTitle} />
+        <SectionTitle title={copy.imageCategoriesTitle} align="center" />
       </motion.div>
 
       {isLoading && <CategorySkeleton />}
@@ -2370,7 +2351,7 @@ const MapSection: React.FC = () => {
   const copy = useHomepageCopy();
 
   return (
-    <section className="cta-stage py-24 md:py-32">
+    <section className="relative py-24 md:py-32">
       <div className="mx-auto max-w-6xl px-6 md:px-12">
         <motion.div
           initial="hidden"
@@ -2387,17 +2368,18 @@ const MapSection: React.FC = () => {
             {copy.statsTitle}
           </p>
         </motion.div>
-
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={viewConfig}
-          variants={fadeInUp}
-          transition={{ duration: 0.7, ease: 'easeOut', delay: 0.15 }}
-        >
-          <TravelMap className="mx-auto" />
-        </motion.div>
       </div>
+
+      {/* 地图全屏平铺：脱离限宽容器，横向铺满整个视口 */}
+      <motion.div
+        initial="hidden"
+        whileInView="visible"
+        viewport={viewConfig}
+        variants={fadeInUp}
+        transition={{ duration: 0.7, ease: 'easeOut', delay: 0.15 }}
+      >
+        <TravelMap />
+      </motion.div>
     </section>
   );
 };

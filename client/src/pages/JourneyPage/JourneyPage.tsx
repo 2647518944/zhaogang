@@ -252,14 +252,6 @@ const JourneyPage: React.FC = () => {
   return (
     <div className="journey-page mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-20">
       <JourneyLineArt />
-      <motion.span
-        className="journey-axis journey-axis--page absolute bottom-0 hidden md:block"
-        style={{
-          originY: 0,
-          scaleY: reducedMotion ? 1 : axisScale,
-        }}
-        aria-hidden="true"
-      />
       <motion.header
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -281,7 +273,7 @@ const JourneyPage: React.FC = () => {
       ) : (
         <div className="relative z-10 mx-auto mt-14 max-w-5xl overflow-hidden md:mt-18">
           <motion.span
-            className="journey-axis absolute bottom-0 left-4 top-0 md:hidden"
+            className="journey-axis absolute bottom-0 left-4 top-0 md:left-1/2 md:-translate-x-1/2"
             style={{
               originY: 0,
               scaleY: reducedMotion ? 1 : axisScale,

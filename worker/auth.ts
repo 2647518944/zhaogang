@@ -18,7 +18,7 @@ export interface AdminSession {
   tokenHash: string;
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
+export function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary)
@@ -43,7 +43,7 @@ function bytesToHex(bytes: Uint8Array): string {
     .join('');
 }
 
-async function sha256(value: string): Promise<string> {
+export async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(value),
@@ -79,7 +79,7 @@ async function derivePassword(
   return new Uint8Array(bits);
 }
 
-async function createPasswordHash(password: string): Promise<string> {
+export async function createPasswordHash(password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const derived = await derivePassword(password, salt);
   return [
@@ -99,7 +99,7 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return difference === 0;
 }
 
-async function verifyPassword(
+export async function verifyPassword(
   password: string,
   storedHash: string,
 ): Promise<boolean> {

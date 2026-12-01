@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { publicAsset } from '@client/src/lib/public-asset';
 
-const INTRO_SOURCE = '/audio/gallery-intro.mp3';
-const SHUTTER_SOURCE = '/audio/shutter.mp3';
+const INTRO_SOURCE = publicAsset('/audio/gallery-intro.mp3');
+const SHUTTER_SOURCE = publicAsset('/audio/shutter.mp3');
 
 let introAudio: HTMLAudioElement | null = null;
 let shutterAudio: HTMLAudioElement | null = null;

@@ -1,0 +1,12 @@
+[
+  { "path": "/", "file": "index.html", "name": "首页" },
+  { "path": "/works/photos", "file": "index.html", "name": "图片作品" },
+  { "path": "/works/videos", "file": "index.html", "name": "视频作品" },
+  { "path": "/series/:id", "file": "index.html", "name": "系列详情" },
+  { "path": "/category/:id", "file": "index.html", "name": "分类详情" },
+  { "path": "/about", "file": "index.html", "name": "个人档案" },
+  { "path": "/journey", "file": "index.html", "name": "时间历程" },
+  { "path": "/cooperation", "file": "index.html", "name": "商业合作" },
+  { "path": "/admin/login", "file": "index.html", "name": "后台登录" },
+  { "path": "/admin", "file": "index.html", "name": "管理后台" }
+]

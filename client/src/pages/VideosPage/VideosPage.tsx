@@ -5,7 +5,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Play } from 'lucide-react';
+import { Play, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { portfolio } from '@client/src/api';
@@ -92,6 +92,20 @@ const VideosPage: React.FC = () => {
 
   const allArtworks: Artwork[] = data?.pages.flatMap((page) => page.items) ?? [];
 
+  // 作品过多时折叠：默认只展示前 INITIAL_VISIBLE 个，其余收起，可一键展开看全部。
+  const INITIAL_VISIBLE = 6;
+  const [expanded, setExpanded] = React.useState(false);
+  React.useEffect(() => {
+    setExpanded(false);
+  }, [selectedCategoryId]);
+  React.useEffect(() => {
+    if (expanded && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [expanded, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const visibleArtworks = expanded
+    ? allArtworks
+    : allArtworks.slice(0, INITIAL_VISIBLE);
+  const hasOverflow = allArtworks.length > INITIAL_VISIBLE || hasNextPage;
+
   const handleCategoryClick = (category: Category | null) => {
     logger.debug('[VideosPage] select category:', category?.nameZh);
     if (category) {
@@ -106,10 +120,6 @@ const VideosPage: React.FC = () => {
     toast.info('视频播放功能开发中', {
       description: artwork.title || '敬请期待',
     });
-  };
-
-  const handleLoadMore = () => {
-    void fetchNextPage();
   };
 
   const loading = categoriesLoading || artworksLoading;
@@ -186,7 +196,7 @@ const VideosPage: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {allArtworks.map((artwork: Artwork) => (
+            {visibleArtworks.map((artwork: Artwork) => (
               <figure
                 key={artwork.id}
                 className="group cursor-pointer overflow-hidden rounded-sm"
@@ -230,15 +240,30 @@ const VideosPage: React.FC = () => {
             ))}
           </div>
 
-          {hasNextPage && (
-            <div className="mt-16 flex justify-center md:mt-20">
+          {hasOverflow && (
+            <div className="mt-16 flex flex-col items-center gap-3 md:mt-20">
+              {expanded && hasNextPage && (
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <ShutterSpinner size={14} className="animate-spin" />
+                  正在加载全部作品…
+                </span>
+              )}
               <button
                 type="button"
-                onClick={handleLoadMore}
-                disabled={isFetchingNextPage}
-                className="rounded-sm border border-foreground/20 px-8 py-3 text-sm transition-all hover:border-primary hover:text-primary disabled:opacity-50"
+                onClick={() => setExpanded((v) => !v)}
+                className="flex items-center gap-2 rounded-sm border border-foreground/20 px-8 py-3 text-sm transition-all hover:border-primary hover:text-primary"
               >
-                {isFetchingNextPage ? '加载中…' : '加载更多'}
+                {expanded ? (
+                  <>
+                    <ChevronUp size={16} strokeWidth={1.75} />
+                    收起
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown size={16} strokeWidth={1.75} />
+                    展开看全部
+                  </>
+                )}
               </button>
             </div>
           )}

@@ -37,6 +37,8 @@ export interface MediaMetadata {
   whiteBalance?: string;
   takenAt?: string;
   location?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 function getImageQuality(width: number): MediaQuality {
@@ -174,6 +176,8 @@ export async function readImageMetadata(file: File): Promise<MediaMetadata> {
       const takenDate = exif.DateTimeOriginal ?? exif.DateTime ?? exif.CreateDate;
       base.takenAt = formatTakenAt(takenDate);
       if (exif.latitude && exif.longitude) {
+        base.latitude = exif.latitude;
+        base.longitude = exif.longitude;
         base.location = `${exif.latitude.toFixed(4)}, ${exif.longitude.toFixed(4)}`;
       }
     }

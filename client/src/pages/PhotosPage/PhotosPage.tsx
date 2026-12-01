@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -74,6 +75,21 @@ const PhotosPage: React.FC = () => {
 
   const allArtworks: Artwork[] = data?.pages.flatMap((page) => page.items) ?? [];
 
+  // 作品过多时折叠：默认只展示前 INITIAL_VISIBLE 个，其余收起，可一键展开看全部。
+  const INITIAL_VISIBLE = 12;
+  const [expanded, setExpanded] = React.useState(false);
+  React.useEffect(() => {
+    setExpanded(false);
+  }, [selectedCategoryId]);
+  // 展开后自动把剩余分页拉完，保证"看全部"。
+  React.useEffect(() => {
+    if (expanded && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [expanded, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const visibleArtworks = expanded
+    ? allArtworks
+    : allArtworks.slice(0, INITIAL_VISIBLE);
+  const hasOverflow = allArtworks.length > INITIAL_VISIBLE || hasNextPage;
+
   const lightboxImages: LightboxImage[] = allArtworks.map((artwork: Artwork) => ({
     src: artwork.imageUrl,
     alt: artwork.title || '作品',
@@ -102,10 +118,6 @@ const PhotosPage: React.FC = () => {
 
   const handleLightboxIndexChange = (index: number) => {
     setLightboxIndex(index);
-  };
-
-  const handleLoadMore = () => {
-    void fetchNextPage();
   };
 
   const loading = categoriesLoading || artworksLoading;
@@ -182,7 +194,7 @@ const PhotosPage: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
-            {allArtworks.map((artwork: Artwork, idx: number) => (
+            {visibleArtworks.map((artwork: Artwork, idx: number) => (
               <figure
                 key={artwork.id}
                 className="group cursor-pointer overflow-hidden rounded-sm"
@@ -206,15 +218,30 @@ const PhotosPage: React.FC = () => {
             ))}
           </div>
 
-          {hasNextPage && (
-            <div className="mt-16 flex justify-center md:mt-20">
+          {hasOverflow && (
+            <div className="mt-16 flex flex-col items-center gap-3 md:mt-20">
+              {expanded && hasNextPage && (
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <ShutterSpinner size={14} className="animate-spin" />
+                  正在加载全部作品…
+                </span>
+              )}
               <button
                 type="button"
-                onClick={handleLoadMore}
-                disabled={isFetchingNextPage}
-                className="rounded-sm border border-foreground/20 px-8 py-3 text-sm transition-all hover:border-primary hover:text-primary disabled:opacity-50"
+                onClick={() => setExpanded((v) => !v)}
+                className="flex items-center gap-2 rounded-sm border border-foreground/20 px-8 py-3 text-sm transition-all hover:border-primary hover:text-primary"
               >
-                {isFetchingNextPage ? '加载中…' : '加载更多'}
+                {expanded ? (
+                  <>
+                    <ChevronUp size={16} strokeWidth={1.75} />
+                    收起
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown size={16} strokeWidth={1.75} />
+                    展开看全部
+                  </>
+                )}
               </button>
             </div>
           )}

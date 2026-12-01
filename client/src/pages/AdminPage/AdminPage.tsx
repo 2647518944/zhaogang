@@ -36,6 +36,7 @@ import {
   Search,
 } from 'lucide-react';
 
+import { geocodeAddress } from '@client/src/lib/amap';
 import type { MediaMetadata } from '@client/src/utils/media-metadata';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import {
@@ -2226,6 +2227,10 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
         ...prev,
         takenAt: prev.takenAt || meta.takenAt ? meta.takenAt?.slice(0, 10) || prev.takenAt : '',
         location: prev.location || meta.location || '',
+        latitude:
+          prev.latitude || (meta.latitude != null ? String(meta.latitude) : ''),
+        longitude:
+          prev.longitude || (meta.longitude != null ? String(meta.longitude) : ''),
       }));
     } catch (err) {
       logger.error('读取媒体元数据失败', err);
@@ -2255,6 +2260,36 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
       toast.error('请输入标题');
       return;
     }
+
+    let resolvedLatitude = form.latitude
+      ? Number(form.latitude)
+      : metadata?.latitude ?? null;
+    let resolvedLongitude = form.longitude
+      ? Number(form.longitude)
+      : metadata?.longitude ?? null;
+
+    if (
+      form.location.trim() &&
+      (resolvedLatitude == null || resolvedLongitude == null)
+    ) {
+      setSubmitting(true);
+      try {
+        const point = await geocodeAddress(form.location.trim());
+        resolvedLatitude = point.latitude;
+        resolvedLongitude = point.longitude;
+        setForm((prev) => ({
+          ...prev,
+          latitude: String(point.latitude),
+          longitude: String(point.longitude),
+        }));
+      } catch (error) {
+        logger.warn('拍摄地址自动定位失败', error);
+        toast.warning('地址未能自动定位，作品将继续上传；可手动填写经纬度后同步到首页地图');
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
     if (isEdit) {
       const body: UpdateArtworkRequest = {
         title: form.title.trim(),
@@ -2262,8 +2297,8 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
         seriesId: form.seriesId || null,
         categoryId: form.categoryId || null,
         location: form.location || undefined,
-        latitude: form.latitude ? Number(form.latitude) : null,
-        longitude: form.longitude ? Number(form.longitude) : null,
+        latitude: resolvedLatitude,
+        longitude: resolvedLongitude,
         shotDirection: form.shotDirection ? Number(form.shotDirection) : null,
         shotAltitude: form.shotAltitude ? Number(form.shotAltitude) : null,
         shotAngle: form.shotAngle ? Number(form.shotAngle) : null,
@@ -2308,8 +2343,8 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
         seriesId: form.seriesId || undefined,
         categoryId: form.categoryId || undefined,
         location: form.location || undefined,
-        latitude: form.latitude ? Number(form.latitude) : null,
-        longitude: form.longitude ? Number(form.longitude) : null,
+        latitude: resolvedLatitude,
+        longitude: resolvedLongitude,
         shotDirection: form.shotDirection ? Number(form.shotDirection) : null,
         shotAltitude: form.shotAltitude ? Number(form.shotAltitude) : null,
         shotAngle: form.shotAngle ? Number(form.shotAngle) : null,
@@ -2552,6 +2587,9 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
                 />
               </div>
             </div>
+            <p className="-mt-1 text-xs text-muted-foreground">
+              填写拍摄地址后自动定位并同步到首页地图；也可手动填写经纬度。
+            </p>
 
             <Collapsible className="border border-border rounded-md p-3">
               <CollapsibleTrigger className="group flex w-full items-center justify-between text-sm font-medium">
@@ -2804,6 +2842,18 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
         mediaType === 'image'
           ? await readImageMetadata(item.file)
           : await readVideoMetadata(item.file);
+      let latitude = metadata.latitude ?? null;
+      let longitude = metadata.longitude ?? null;
+      if (item.form.location.trim() && (latitude == null || longitude == null)) {
+        try {
+          const point = await geocodeAddress(item.form.location.trim());
+          latitude = point.latitude;
+          longitude = point.longitude;
+        } catch (error) {
+          logger.warn('批量上传的拍摄地址自动定位失败', error);
+          toast.warning(`「${item.form.title}」的地址未能定位，可稍后编辑作品补充经纬度`);
+        }
+      }
       const body: CreateArtworkRequest = {
         title: item.form.title.trim(),
         description: item.form.description || undefined,
@@ -2825,7 +2875,9 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
         whiteBalance: metadata.whiteBalance,
         seriesId: item.form.seriesId || undefined,
         categoryId: item.form.categoryId || undefined,
-        location: item.form.location || undefined,
+        location: item.form.location || metadata.location || undefined,
+        latitude,
+        longitude,
         takenAt: item.form.takenAt || undefined,
       };
       await onUpload(body, item.file);
@@ -4330,6 +4382,7 @@ const AdminPage: React.FC = () => {
     retry: false,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['location-markers'] });
       queryClient.invalidateQueries({ queryKey: ['stats'] });
       if (data.mediaType === 'video') {
         queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
@@ -4355,6 +4408,7 @@ const AdminPage: React.FC = () => {
     retry: false,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['location-markers'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-series'] });
@@ -4387,6 +4441,7 @@ const AdminPage: React.FC = () => {
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['artworks'] });
+      queryClient.invalidateQueries({ queryKey: ['location-markers'] });
       queryClient.invalidateQueries({ queryKey: ['stats'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-images'] });
       queryClient.invalidateQueries({ queryKey: ['portfolio', 'featured-videos'] });

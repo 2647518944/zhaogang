@@ -9,6 +9,7 @@ import {
 import Layout from './components/Layout';
 import HomePage from './pages/HomePage/HomePage';
 import AdminGuard from './components/AdminGuard';
+import SiteAuthGuard from './components/SiteAuthGuard';
 
 const SeriesDetailPage = lazy(
   () => import('./pages/SeriesDetailPage/SeriesDetailPage'),
@@ -32,6 +33,10 @@ const JourneyPage = lazy(
   () => import('./pages/JourneyPage/JourneyPage'),
 );
 const NotFound = lazy(() => import('./pages/NotFound/NotFound'));
+
+const DashboardPage = lazy(
+  () => import('./pages/DashboardPage/DashboardPage'),
+);
 
 const AdminPage = lazy(
   () => import('./pages/AdminPage/AdminPage'),
@@ -86,6 +91,11 @@ const RoutesComponent = () => {
                     title: '时间历程 | 鹿野摄影',
                     description: '浏览鹿野的摄影经历、荣誉与展览时间线。',
                   }
+              : path.startsWith('/dashboard')
+                ? {
+                    title: '个人中心 | 鹿野摄影',
+                    description: '管理我的账号。',
+                  }
                 : path.startsWith('/admin')
                   ? {
                       title: '作品管理 | 鹿野摄影',
@@ -114,6 +124,14 @@ const RoutesComponent = () => {
           <Route path="about" element={<AboutPage />} />
           <Route path="journey" element={<JourneyPage />} />
           <Route path="cooperation" element={<CooperationPage />} />
+          <Route
+            path="dashboard/*"
+            element={
+              <SiteAuthGuard>
+                <DashboardPage />
+              </SiteAuthGuard>
+            }
+          />
           <Route path="admin/login" element={<AdminLoginPage />} />
           <Route
             path="admin/*"

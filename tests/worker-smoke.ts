@@ -123,6 +123,61 @@ function createOssFetchAdapter() {
   };
 }
 
+function createMemoryMediaBucket() {
+  const objects = new Map<
+    string,
+    { body: Uint8Array; contentType: string }
+  >();
+
+  const describe = (key: string, value: { body: Uint8Array; contentType: string }) => {
+    const { body, contentType } = value;
+    const etag = `"smoke-${body.byteLength}"`;
+    return {
+      key,
+      size: body.byteLength,
+      httpEtag: etag,
+      httpMetadata: { contentType },
+      writeHttpMetadata(headers: Headers) {
+        headers.set('content-type', contentType);
+        headers.set('etag', etag);
+      },
+    };
+  };
+
+  return {
+    objects,
+    async head(key: string) {
+      const value = objects.get(key);
+      return value ? describe(key, value) : null;
+    },
+    async get(key: string) {
+      const value = objects.get(key);
+      if (!value) return null;
+      return {
+        ...describe(key, value),
+        body: new Response(value.body).body,
+      };
+    },
+    async put(
+      key: string,
+      value: ArrayBuffer | Blob | ReadableStream | string,
+      options: { httpMetadata?: { contentType?: string } } = {},
+    ) {
+      const body = new Uint8Array(await new Response(value as BodyInit).arrayBuffer());
+      const entry = {
+        body,
+        contentType:
+          options.httpMetadata?.contentType ?? 'application/octet-stream',
+      };
+      objects.set(key, entry);
+      return describe(key, entry);
+    },
+    async delete(key: string) {
+      objects.delete(key);
+    },
+  };
+}
+
 async function jsonResponse(response: Response) {
   return (await response.json()) as {
     success: boolean;
@@ -157,6 +212,7 @@ async function main() {
   const env = {
     DB: db,
     ASSETS: assets,
+    MEDIA_BUCKET: createMemoryMediaBucket(),
     MEDIA_BASE_URL: '',
     ALIYUN_OSS_REGION: 'oss-cn-shanghai',
     ALIYUN_OSS_BUCKET: 'photoblock-media',
@@ -195,6 +251,89 @@ async function main() {
   const defaultsResponse = await request('/api/homepage-copy');
   const defaults = await jsonResponse(defaultsResponse);
   assert.equal(defaults.data.heroMainTitle, '鹿野');
+
+  // 访客体系：注册即登录、会话查询、退出、重新登录，与管理员账号互不影响
+  // 使用独立 IP，避免与下方管理员限流用例共享同一个失败计数
+  const siteRequest = (path: string, init: RequestInit = {}) =>
+    request(path, {
+      ...init,
+      headers: {
+        origin: 'http://localhost',
+        'cf-connecting-ip': '203.0.113.10',
+        ...((init.headers as Record<string, string> | undefined) ?? {}),
+      },
+    });
+
+  const registerResponse = await siteRequest('/api/auth/register', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: '访客_01',
+      password: 'visitor-password',
+    }),
+  });
+  assert.equal(registerResponse.status, 201);
+  const siteCookie = registerResponse.headers
+    .get('set-cookie')
+    ?.split(';')[0];
+  assert.ok(siteCookie?.startsWith('pb_site_session='));
+
+  const meResponse = await jsonResponse(
+    await siteRequest('/api/auth/me', { headers: { cookie: siteCookie! } }),
+  );
+  assert.equal(meResponse.data.user.username, '访客_01');
+
+  const duplicateRegister = await siteRequest('/api/auth/register', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: '访客_01',
+      password: 'visitor-password',
+    }),
+  });
+  assert.equal(duplicateRegister.status, 409);
+
+  const wrongSiteLogin = await siteRequest('/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: '访客_01',
+      password: 'wrong-password',
+    }),
+  });
+  assert.equal(wrongSiteLogin.status, 401);
+
+  const siteLogout = await siteRequest('/api/auth/logout', {
+    method: 'POST',
+    headers: { cookie: siteCookie!, origin: 'http://localhost' },
+  });
+  assert.equal(siteLogout.status, 200);
+  const meAfterLogout = await jsonResponse(
+    await siteRequest('/api/auth/me', { headers: { cookie: siteCookie! } }),
+  );
+  assert.equal(meAfterLogout.data.user, null);
+
+  const siteLogin = await siteRequest('/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      username: '访客_01',
+      password: 'visitor-password',
+    }),
+  });
+  assert.equal(siteLogin.status, 200);
 
   const loginResponse = await request('/api/admin/login', {
     method: 'POST',
@@ -237,11 +376,17 @@ async function main() {
   });
   const signed = await jsonResponse(signResponse);
   assert.equal(signResponse.status, 200);
-  assert.match(signed.data.uploadUrl, /^https:\/\/photoblock-media\./);
+  assert.match(
+    signed.data.uploadUrl,
+    /^http:\/\/localhost\/api\/admin\/media\/direct\//,
+  );
 
-  const putResponse = await fetch(signed.data.uploadUrl, {
+  // 当前实现把上传地址指向 Worker 自己的直传接口，因此这里要经由 Worker 而不是
+  // 被替换成 OSS 适配器的全局 fetch 才能写入 MEDIA_BUCKET。
+  const directUrl = new URL(signed.data.uploadUrl);
+  const putResponse = await request(`${directUrl.pathname}${directUrl.search}`, {
     method: 'PUT',
-    headers: signed.data.headers,
+    headers: { ...adminHeaders, 'content-type': 'image/png' },
     body: imageBytes,
   });
   assert.equal(putResponse.status, 200);

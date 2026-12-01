@@ -17,6 +17,16 @@ import {
   normalizeMediaType,
 } from './data';
 import { handleAdminApi } from './admin';
+import {
+  assertSameOrigin,
+} from './auth';
+import {
+  getSiteUser,
+  loginSiteUser,
+  logoutSiteUser,
+  registerSiteUser,
+  type SiteAuthResult,
+} from './site-auth';
 import { HttpError, fail, ok, positiveInt } from './http';
 import { createOssSignedUrl } from './oss';
 import type { Env, ExecutionContext } from './types';
@@ -25,12 +35,55 @@ function notFound(message: string): never {
   throw new HttpError(404, message);
 }
 
+function siteAuthOk(result: SiteAuthResult, status = 200): Response {
+  const response = ok({ username: result.username }, { status });
+  response.headers.set('set-cookie', result.cookie);
+  return response;
+}
+
+/** 访客注册 / 登录 / 退出 / 当前用户，与 /api/admin/* 的管理员体系互不相通。 */
+async function siteAuthApi(
+  request: Request,
+  env: Env,
+  url: URL,
+): Promise<Response | null> {
+  const { pathname } = url;
+  if (!pathname.startsWith('/api/auth/')) return null;
+
+  if (pathname === '/api/auth/me' && request.method === 'GET') {
+    return ok({ user: await getSiteUser(request, env) });
+  }
+
+  if (request.method !== 'POST') {
+    throw new HttpError(405, '请求方法不支持');
+  }
+  assertSameOrigin(request);
+
+  if (pathname === '/api/auth/register') {
+    return siteAuthOk(await registerSiteUser(request, env), 201);
+  }
+  if (pathname === '/api/auth/login') {
+    return siteAuthOk(await loginSiteUser(request, env));
+  }
+  if (pathname === '/api/auth/logout') {
+    const response = ok({ loggedOut: true });
+    response.headers.set(
+      'set-cookie',
+      await logoutSiteUser(request, env),
+    );
+    return response;
+  }
+  throw new HttpError(404, '接口不存在');
+}
+
 async function publicApi(
   request: Request,
   env: Env,
   url: URL,
 ): Promise<Response> {
   const { pathname, searchParams } = url;
+  const authResponse = await siteAuthApi(request, env, url);
+  if (authResponse) return authResponse;
   const mediaType = normalizeMediaType(searchParams.get('mediaType'));
   const isViewRequest =
     request.method === 'POST' &&
@@ -214,7 +267,7 @@ async function publicApi(
 
   if (pathname === '/api/location-markers') {
     return ok(await getLocationMarkers(env), {
-      cacheSeconds: 60,
+      cacheSeconds: 0,
     });
   }
 

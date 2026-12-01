@@ -1,53 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Camera, Compass, Film, Layers, Mountain, X } from 'lucide-react';
+import { Camera, Compass, Film, Mountain, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getArtworks, getLocationMarkers } from '@client/src/api/portfolio';
+import {
+  projectWorld,
+  WORLD_W,
+  WORLD_H,
+  WORLD_LAND_PATH,
+} from '@client/src/lib/worldMap';
 import type { Artwork, LocationMarker } from '@shared/api.interface';
 import Image from '@client/src/components/ui/image';
 import Lightbox from '@client/src/components/Lightbox';
-
-export const AMAP_KEY = '7890399e162ed7158e1ef1d8f7c86160';
 
 interface Props {
   className?: string;
 }
 
-declare global {
-  interface Window {
-    AMap: any;
-  }
-}
-
-const loadAMap = (): Promise<any> => {
-  return new Promise((resolve, reject) => {
-    if (window.AMap) {
-      resolve(window.AMap);
-      return;
-    }
-    if (!AMAP_KEY) {
-      reject(new Error('缺少高德地图 Key'));
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${AMAP_KEY}&plugin=AMap.Scale,AMap.ControlBar`;
-    script.async = true;
-    script.onload = () => resolve(window.AMap);
-    script.onerror = () => reject(new Error('高德地图加载失败'));
-    document.head.appendChild(script);
-  });
-};
-
 const TravelMap: React.FC<Props> = ({ className }) => {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstance = useRef<any>(null);
-  const markersRef = useRef<any[]>([]);
-  const satelliteLayerRef = useRef<any>(null);
-  const roadNetLayerRef = useRef<any>(null);
-  const [markers, setMarkers] = useState<LocationMarker[]>([]);
-  const [mapReady, setMapReady] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [is3D, setIs3D] = useState(false);
+  const { data: markers = [] } = useQuery({
+    queryKey: ['location-markers'],
+    queryFn: getLocationMarkers,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
 
   const [activeLocation, setActiveLocation] = useState<LocationMarker | null>(null);
   const [locationArtworks, setLocationArtworks] = useState<Artwork[]>([]);
@@ -55,159 +32,23 @@ const TravelMap: React.FC<Props> = ({ className }) => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  useEffect(() => {
-    getLocationMarkers()
-      .then((data) => setMarkers(data))
-      .catch((err) => logger.error('加载地点标记失败', err));
-  }, []);
-
-  useEffect(() => {
-    if (!mapRef.current || mapInstance.current) return;
-
-    loadAMap()
-      .then((AMap) => {
-        const map = new AMap.Map(mapRef.current!, {
-          zoom: 3,
-          center: [104, 35],
-          mapStyle: 'amap://styles/light',
-          viewMode: '2D',
-          pitch: 0,
-          features: ['bg', 'road', 'building'],
-          showLabel: true,
-        });
-
-        mapInstance.current = map;
-
-        const satelliteLayer = new AMap.TileLayer.Satellite({ zIndex: 10 });
-        const roadNetLayer = new AMap.TileLayer.RoadNet({ zIndex: 20 });
-        satelliteLayerRef.current = satelliteLayer;
-        roadNetLayerRef.current = roadNetLayer;
-
-        setMapReady(true);
-      })
-      .catch((err) => {
-        logger.error('高德地图初始化失败', err);
-        setLoadError(err.message);
-      });
-
-    return () => {
-      if (mapInstance.current) {
-        mapInstance.current.destroy();
-        mapInstance.current = null;
+  // 半透明经纬网：经线/纬线每 10° 的细密底纹，用同一投影采样成平滑曲线。
+  const graticulePath = useMemo(() => {
+    let d = '';
+    for (let lng = -180; lng <= 180; lng += 10) {
+      for (let lat = -90; lat <= 90; lat += 3) {
+        const [x, y] = projectWorld(lng, lat);
+        d += `${lat === -90 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
       }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!mapReady || !mapInstance.current || markers.length === 0) return;
-
-    const AMap = window.AMap;
-    const map = mapInstance.current;
-
-    markersRef.current.forEach((m) => m.setMap(null));
-    markersRef.current = [];
-
-    markers.forEach((marker) => {
-      const content = document.createElement('div');
-      content.style.cssText = 'position: relative; width: 14px; height: 14px; cursor: pointer;';
-
-      const pulse = document.createElement('div');
-      pulse.style.cssText = `
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 24px;
-        height: 24px;
-        margin-left: -12px;
-        margin-top: -12px;
-        border-radius: 50%;
-        background-color: hsl(45, 100%, 50%);
-        opacity: 0.35;
-        animation: amap-marker-pulse 2.4s ease-out infinite;
-      `;
-
-      const dot = document.createElement('div');
-      dot.style.cssText = `
-        position: relative;
-        width: 12px;
-        height: 12px;
-        margin: 1px;
-        border-radius: 50%;
-        background-color: hsl(45, 100%, 50%);
-        box-shadow: 0 0 0 2px hsla(30, 8%, 97%, 0.92), 0 1px 3px rgba(0,0,0,0.2);
-        transition: transform 0.25s ease, box-shadow 0.25s ease;
-      `;
-
-      content.appendChild(pulse);
-      content.appendChild(dot);
-
-      content.addEventListener('mouseenter', () => {
-        dot.style.transform = 'scale(1.5)';
-      });
-      content.addEventListener('mouseleave', () => {
-        dot.style.transform = 'scale(1)';
-      });
-
-      const amapMarker = new AMap.Marker({
-        position: [marker.longitude, marker.latitude],
-        content,
-        offset: new AMap.Pixel(-7, -7),
-        anchor: 'center',
-      });
-
-      amapMarker.on('click', () => {
-        handleMarkerClick(marker);
-      });
-
-      amapMarker.setMap(map);
-      markersRef.current.push(amapMarker);
-    });
-
-    if (markersRef.current.length > 0) {
-      map.setFitView(markersRef.current, false, [80, 80, 80, 80]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, markers]);
-
-  const handleToggle3D = () => {
-    if (!mapInstance.current || !window.AMap) return;
-    const map = mapInstance.current;
-    const AMap = window.AMap;
-    const next3D = !is3D;
-    setIs3D(next3D);
-
-    if (next3D) {
-      map.setStatus({
-        viewMode: '3D',
-        pitch: 50,
-        rotateEnable: true,
-        pitchEnable: true,
-        dragRotate: true,
-      });
-      if (satelliteLayerRef.current) {
-        satelliteLayerRef.current.setMap(map);
+    for (let lat = -90; lat <= 90; lat += 10) {
+      for (let lng = -180; lng <= 180; lng += 3) {
+        const [x, y] = projectWorld(lng, lat);
+        d += `${lng === -180 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
       }
-      if (roadNetLayerRef.current) {
-        roadNetLayerRef.current.setMap(map);
-      }
-    } else {
-      map.setStatus({
-        viewMode: '2D',
-        pitch: 0,
-        rotateEnable: false,
-        pitchEnable: false,
-        dragRotate: false,
-      });
-      if (satelliteLayerRef.current) {
-        satelliteLayerRef.current.setMap(null);
-      }
-      if (roadNetLayerRef.current) {
-        roadNetLayerRef.current.setMap(null);
-      }
-      map.setMapStyle('amap://styles/light');
-      map.setRotation(0);
     }
-  };
+    return d;
+  }, []);
 
   const handleMarkerClick = async (marker: LocationMarker) => {
     setActiveLocation(marker);
@@ -244,49 +85,68 @@ const TravelMap: React.FC<Props> = ({ className }) => {
 
   return (
     <div className={`relative w-full ${className || ''}`}>
+      {/* 静态完整世界地图（Natural Earth 椭圆投影）：宽幅、含南北极每个角落，
+          左右边缘渐隐融入页面；固定不可拖拽，坐标点按经纬度精确标注。 */}
       <div
-        className="relative w-full overflow-hidden rounded-sm border border-foreground/15"
-        style={{ height: 480 }}
+        className="relative mx-auto w-full max-w-[80rem]"
+        style={{
+          aspectRatio: `${WORLD_W} / ${WORLD_H}`,
+          maskImage:
+            'linear-gradient(to right, transparent, black 4%, black 96%, transparent)',
+          WebkitMaskImage:
+            'linear-gradient(to right, transparent, black 4%, black 96%, transparent)',
+        }}
       >
-        <div ref={mapRef} className="w-full h-full" />
-        {/* 地图内衬描边：明确地图边界 */}
-        <div
+        <svg
+          viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="absolute inset-0 h-full w-full"
           aria-hidden="true"
-          className="pointer-events-none absolute inset-2 z-[5] rounded-[1px] border border-primary/15"
-        />
-        {loadError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[color:var(--bg)] text-sm text-[color:var(--text)] opacity-70">
-            地图加载失败：{loadError}
-          </div>
-        )}
-        {!mapReady && !loadError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[color:var(--bg)] text-xs text-[color:var(--text)] opacity-50">
-            加载地图中...
-          </div>
-        )}
+        >
+          <path d={WORLD_LAND_PATH} fill="#272b33" fillRule="evenodd" />
+          <path
+            d={graticulePath}
+            fill="none"
+            stroke="#9fb4cc"
+            strokeOpacity={0.05}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
 
-        {mapReady && !loadError && (
-          <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={handleToggle3D}
-              className="flex items-center gap-1.5 rounded-sm bg-neutral-900 px-3 py-1.5 text-xs text-white shadow-sm transition-colors hover:bg-neutral-700"
-              aria-label={is3D ? '切换到2D平面地图' : '切换到3D山河地形'}
-            >
-              {is3D ? (
-                <>
-                  <Layers size={14} strokeWidth={1.5} />
-                  <span>2D 平面</span>
-                </>
-              ) : (
-                <>
-                  <Mountain size={14} strokeWidth={1.5} />
-                  <span>3D 山河</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
+        {/* 金色坐标点：位置用百分比，随容器等比缩放始终对齐陆地 */}
+        <div className="absolute inset-0">
+          {markers.map((marker) => {
+            const [x, y] = projectWorld(marker.longitude, marker.latitude);
+            const markerScale = Math.min(
+              2.2,
+              0.8 + Math.sqrt(Math.max(1, marker.artworkCount)) * 0.3,
+            );
+            return (
+              <button
+                key={marker.name}
+                type="button"
+                onClick={() => handleMarkerClick(marker)}
+                className="world-marker absolute -translate-x-1/2 -translate-y-1/2"
+                style={{
+                  left: `${(x / WORLD_W) * 100}%`,
+                  top: `${(y / WORLD_H) * 100}%`,
+                  width: 18,
+                  height: 18,
+                }}
+                aria-label={`${marker.name}，${marker.artworkCount} 幅作品`}
+              >
+                <span
+                  className="absolute inset-0"
+                  style={{ transform: `scale(${markerScale})`, transformOrigin: 'center' }}
+                >
+                  <span className="world-marker-pulse absolute" style={{ inset: -11 }} />
+                  <span className="world-marker-dot absolute" style={{ inset: 4 }} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
         <AnimatePresence>
           {activeLocation && (
@@ -419,14 +279,12 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         </AnimatePresence>
       </div>
 
-      <div className="flex items-center justify-between mt-4 text-xs text-[color:var(--text)] opacity-50">
-        <span className="font-display tracking-wide">旅行轨迹 · Travel Map</span>
+      <div className="mx-auto mt-4 flex max-w-[80rem] items-center justify-between px-6 text-xs text-[color:var(--text)] opacity-50 md:px-12">
+        <span className="font-display tracking-wide">世界光影地图 · World Atlas</span>
         <span className="tnum">
-          {!mapReady
-            ? '加载中...'
-            : markers.length === 0
-              ? '暂无地点数据'
-              : `${markers.length} 个地点 · ${is3D ? '3D 山河地形' : '2D 平面地图'}`}
+          {markers.length === 0
+            ? '上传带拍摄地址的作品后自动标记'
+            : `${markers.length} 个拍摄地点 · 作品坐标已同步`}
         </span>
       </div>
 
@@ -439,18 +297,39 @@ const TravelMap: React.FC<Props> = ({ className }) => {
       />
 
       <style>{`
-        @keyframes amap-marker-pulse {
-          0% { transform: scale(0.6); opacity: 0.6; }
-          100% { transform: scale(2.2); opacity: 0; }
+        .world-marker {
+          cursor: pointer;
+          outline: none;
+          background: none;
+          border: 0;
+          padding: 0;
         }
-        .amap-logo,
-        .amap-copyright {
-          opacity: 0.5 !important;
-          transform: scale(0.8);
-          transform-origin: right bottom;
+        .world-marker:hover,
+        .world-marker:focus-visible {
+          background-color: transparent;
         }
-        .amap-logo {
-          display: none !important;
+        .world-marker-pulse {
+          border-radius: 50%;
+          background: radial-gradient(circle, rgba(235,198,112,.36) 0%, rgba(210,169,74,.16) 45%, rgba(210,169,74,0) 72%);
+          animation: world-marker-pulse 2.8s ease-out infinite;
+        }
+        .world-marker-dot {
+          border-radius: 50%;
+          background: #f3d58b;
+          border: 2px solid rgba(255,240,190,.9);
+          box-shadow: 0 0 8px 3px rgba(224,183,91,.65), 0 0 22px 8px rgba(205,158,57,.25);
+          transition: transform .3s ease, box-shadow .3s ease;
+        }
+        .world-marker:hover .world-marker-dot,
+        .world-marker:focus-visible .world-marker-dot {
+          transform: scale(1.45);
+        }
+        @keyframes world-marker-pulse {
+          0% { transform: scale(0.7); opacity: 0.85; }
+          100% { transform: scale(1.8); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .world-marker-pulse { animation: none; }
         }
       `}</style>
     </div>

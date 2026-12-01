@@ -2,12 +2,25 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X, ChevronDown } from 'lucide-react';
+import { Menu, X, ChevronDown, Camera } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
+import { publicAsset } from '@client/src/lib/public-asset';
+import SiteAuthDialog from '@client/src/components/SiteAuthDialog';
+import ClientGalleryOverlay from '@client/src/components/ClientGalleryOverlay';
+import { useSiteAuth } from '@client/src/hooks/useSiteAuth';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
-import brandLogo from '@client/src/assets/brand-logo-gold.svg';
+import { useScrollReveal } from '@client/src/hooks/useScrollReveal';
+import brandLogo from '@client/src/assets/brand-logo.png';
 import * as portfolio from '@client/src/api/portfolio';
 import { UniversalLink } from '@client/src/components/UniversalLink';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@client/src/components/ui/dropdown-menu';
 
 const primaryNavItems = [
   { label: '图片', to: '/works/photos' },
@@ -20,6 +33,9 @@ const primaryNavItems = [
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const { user, logout } = useSiteAuth();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const location = useLocation();
@@ -87,14 +103,14 @@ const Nav = () => {
           <button
             ref={logoBtnRef}
             onClick={handleBrandClick}
-            className="group shrink-0 transition-transform hover:scale-[1.02] active:scale-95"
+            className="logo-brand group shrink-0 transition-transform hover:scale-[1.02] active:scale-95"
             aria-label="返回首页"
           >
             <img
               src={brandLogo}
-              alt="鹿野摄影"
-              width={280}
-              height={90}
+              alt="Amy Misty 摄影"
+              width={404}
+              height={133}
               draggable={false}
               className="brand-logo h-7 w-auto object-contain transition-opacity duration-300 group-hover:opacity-80 md:h-8"
             />
@@ -127,12 +143,78 @@ const Nav = () => {
         {/* Right actions */}
         {!isMobile ? (
           <div className="flex items-center justify-end gap-2">
-            <UniversalLink
-              to="/cooperation"
-              className="inline-flex h-7 items-center justify-center rounded-full bg-primary px-3.5 text-[10px] font-semibold tracking-[0.16em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
-            >
-              联系合作
-            </UniversalLink>
+            {user ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="group flex items-center gap-2 rounded-full px-2 py-1 text-foreground/85 outline-none transition-colors hover:bg-white/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                    aria-label="打开个人中心菜单"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary">
+                      <Camera className="size-4" />
+                    </span>
+                    <span className="max-w-28 truncate text-xs tracking-[0.08em]">
+                      {user.username}
+                    </span>
+                    <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={10}
+                  className="w-64 rounded-xl border-border bg-[#242424] p-3 text-foreground shadow-2xl"
+                >
+                  <DropdownMenuLabel className="flex items-center gap-3 px-3 py-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Camera className="size-5" />
+                    </span>
+                    <span className="truncate text-base font-medium">
+                      {user.username}
+                    </span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onSelect={() => setGalleryOpen(true)}
+                    className="cursor-pointer rounded-md px-5 py-3.5 text-base tracking-[0.04em] text-primary focus:bg-white/5 focus:text-primary"
+                  >
+                    沉浸式作品欣赏
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="bg-border" />
+                  {[
+                    ['账号管理', '/dashboard/account'],
+                  ].map(([label, to]) => (
+                    <DropdownMenuItem
+                      key={to}
+                      onSelect={() => navigate(to)}
+                      className="cursor-pointer rounded-md px-5 py-3.5 text-base tracking-[0.04em] focus:bg-white/5 focus:text-primary"
+                    >
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator className="bg-border" />
+                  <DropdownMenuItem
+                    disabled={logout.isPending}
+                    onSelect={() => {
+                      logout.mutate();
+                      if (location.pathname.startsWith('/dashboard')) {
+                        navigate('/');
+                      }
+                    }}
+                    className="cursor-pointer rounded-md px-5 py-3 text-sm text-muted-foreground focus:bg-white/5 focus:text-primary"
+                  >
+                    {logout.isPending ? '正在退出…' : '退出登录'}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                className="inline-flex h-7 items-center justify-center rounded-full bg-primary px-3.5 text-[10px] font-semibold tracking-[0.16em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
+              >
+                客户登录
+              </button>
+            )}
           </div>
         ) : (
           <button
@@ -177,10 +259,71 @@ const Nav = () => {
                   </button>
                 </li>
               ))}
+              <li className="pt-3">
+                {user ? (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setGalleryOpen(true);
+                      }}
+                      className="w-full rounded-full bg-primary py-2.5 text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90"
+                    >
+                      沉浸式作品欣赏
+                    </button>
+                    <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        navigate('/dashboard');
+                      }}
+                      className="flex min-w-0 items-center gap-2 truncate text-left text-sm tracking-[0.08em] text-foreground/85"
+                    >
+                      <Camera className="size-4 shrink-0 text-primary" />
+                      <span className="truncate">{user.username}</span>
+                      <span className="shrink-0 text-xs text-primary">个人中心</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        logout.mutate();
+                      }}
+                      disabled={logout.isPending}
+                      className="rounded-full border border-border px-4 py-1.5 text-xs tracking-[0.16em] text-foreground/85 transition-colors hover:border-primary hover:text-primary disabled:opacity-60"
+                    >
+                      退出登录
+                    </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setAuthOpen(true);
+                    }}
+                    className="w-full rounded-full bg-primary py-2.5 text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    客户登录
+                  </button>
+                )}
+              </li>
             </ul>
           </motion.div>
         )}
       </AnimatePresence>
+      <SiteAuthDialog
+        open={authOpen}
+        onOpenChange={setAuthOpen}
+        onAuthenticated={() => setGalleryOpen(true)}
+      />
+      <ClientGalleryOverlay
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+      />
     </header>
   );
 };
@@ -576,25 +719,25 @@ const Footer = () => {
     {
       key: 'douyin',
       label: '抖音',
-      image: '/images/social/douyin-qr.png',
+      image: publicAsset('/images/social/douyin-qr.png'),
       icon: DouyinQrIcon,
     },
     {
       key: 'xiaohongshu',
       label: '小红书',
-      image: '/images/social/xiaohongshu-qr.png',
+      image: publicAsset('/images/social/xiaohongshu-qr.png'),
       icon: XiaohongshuQrIcon,
     },
     {
       key: 'channels',
       label: '视频号',
-      image: '/images/social/channels-qr.png',
+      image: publicAsset('/images/social/channels-qr.png'),
       icon: ChannelsQrIcon,
     },
   ];
 
   return (
-    <footer className="bg-card">
+    <footer className="bg-background">
       <div className="mx-auto max-w-7xl px-6 py-12 md:px-12 md:py-16">
         <div
           className={cn(
@@ -608,8 +751,8 @@ const Footer = () => {
           <div className="flex flex-col items-start gap-4">
             <img
               src={brandLogo}
-              alt="鹿野摄影"
-              className="brand-logo -ml-[17px] h-8 w-auto"
+              alt="Amy Misty 摄影"
+              className="brand-logo h-8 w-auto"
             />
             {homepageCopy?.footerCopyright?.trim() && (
               <p className="text-left text-sm tracking-[0.08em] text-foreground/55">
@@ -674,12 +817,12 @@ const Footer = () => {
             </div>
           )}
 
-          {/* 关注我们 */}
-          <div>
-            <h4 className="mb-5 text-xs font-medium tracking-[0.22em] text-foreground/85">
-              关注我们
+          {/* 关注我 */}
+          <div className="text-left">
+            <h4 className="mb-5 text-left text-xs font-medium tracking-[0.22em] text-foreground/85">
+              关注我
             </h4>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-start gap-2.5">
               {socialQrItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeQr === item.key;
@@ -748,14 +891,22 @@ const Footer = () => {
 const Layout = () => {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const isDashboardRoute = location.pathname.startsWith('/dashboard');
+  useScrollReveal(location.pathname);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {!isAdminRoute && <Nav />}
-      <main className={cn('flex-1', !isAdminRoute && 'pt-20')}>
+      <motion.main
+        key={location.pathname}
+        className={cn('flex-1', !isAdminRoute && 'pt-20')}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      >
         <Outlet />
-      </main>
-      {!isAdminRoute && <Footer />}
+      </motion.main>
+      {!isAdminRoute && !isDashboardRoute && <Footer />}
     </div>
   );
 };

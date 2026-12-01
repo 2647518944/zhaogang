@@ -1234,13 +1234,6 @@ body::before {
     0 0 18px color-mix(in srgb, var(--primary) 9%, transparent);
 }
 
-.journey-axis--page {
-  top: clamp(5rem, 8vw, 7rem);
-  left: 50%;
-  z-index: 1;
-  translate: -50% 0;
-}
-
 .journey-linework {
   display: none;
   position: absolute;
@@ -1797,4 +1790,60 @@ body.admin-theme [data-slot='alert-dialog-content'] {
   isolation: isolate;
   color: var(--foreground);
   background: var(--background);
+}
+
+/* ===== 整站丝滑交互 ===== */
+html {
+  scroll-behavior: smooth;
+}
+
+::selection {
+  background: rgba(212, 175, 55, 0.28);
+}
+
+a,
+button {
+  transition-property: color, background-color, border-color, opacity,
+    box-shadow;
+  transition-duration: 0.25s;
+  transition-timing-function: ease-out;
+}
+
+/* 滚动进入视口渐显，由 useScrollReveal 自动注册 */
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-on-scroll.reveal-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal-on-scroll {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ===== 全局按键悬停：统一土豪金高亮 =====
+   悬浮时文字/图标与描边变金、底色泛金光；未悬浮保持原样。
+   排除金色实底按钮（bg-primary*）、禁用态与品牌 Logo，避免金底金字。 */
+@media (hover: hover) {
+  button:not(:disabled):not(.logo-brand):not([class^='bg-primary']):not([class*=' bg-primary']):hover,
+  [role='button']:not([aria-disabled='true']):not(.logo-brand):not([class^='bg-primary']):not([class*=' bg-primary']):hover {
+    color: var(--primary);
+    border-color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+  }
 }
