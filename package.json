@@ -18,7 +18,7 @@
     "build:cf": "vite build --config vite.config.mts",
     "build:aliyun": "vite build --config vite.config.mts && esbuild scripts/aliyun-server.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/aliyun/server.mjs",
     "cf:dev": "wrangler dev",
-    "cf:deploy": "wrangler deploy",
+    "cf:deploy": "pnpm run cf:migrate:remote --force && wrangler deploy",
     "cf:migrate:local": "wrangler d1 migrations apply photoblock --local --force",
     "cf:migrate:remote": "wrangler d1 migrations apply photoblock --remote",
     "eslint": "eslint . --quiet",

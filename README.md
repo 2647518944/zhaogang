@@ -21,13 +21,13 @@ Cloudflare Workers、D1 和阿里云 OSS。
    pnpm install --frozen-lockfile
    ```
 
-2. 创建 Cloudflare 资源：
+2. 首次为新项目配置 D1 时，创建数据库。已有部署使用现有数据库：
 
    ```powershell
    pnpm exec wrangler d1 create photoblock
    ```
 
-3. 把 D1 返回的 `database_id` 写入 `wrangler.jsonc`。
+3. 核对 `wrangler.jsonc` 中 `DB` 绑定的 `database_id` 与目标数据库一致。
 
 4. 创建本地配置并填写阿里云 OSS RAM 凭证：
 
@@ -59,42 +59,13 @@ Cloudflare Workers、D1 和阿里云 OSS。
 `ADMIN_BOOTSTRAP_USERNAME` 和 `ADMIN_BOOTSTRAP_PASSWORD`。
 第一次成功登录后会创建 PBKDF2 密码哈希，之后不再依赖初始密码。
 
-## 部署
+## Cloudflare 生产部署
 
-**生产环境实际运行在阿里云 ECS**（`nginx` → `node dist/aliyun/server.mjs`，
-SQLite 位于 `/srv/photoblock/shared/photoblock.sqlite`）。
-`scripts/aliyun-server.ts` 把 `worker/index.ts` 挂到一个 Node HTTP 适配器上，
-用 `node:sqlite` 顶替 D1 绑定，因此 Cloudflare Worker 与线上跑的是同一份业务代码。
-
-```powershell
-pnpm run build:aliyun   # 构建 dist/client + dist/aliyun/server.mjs
-```
-
-产物同步到服务器后重启进程（沿用现有的 systemd / 进程守护方式）：
-
-```text
-DB_PATH=/srv/photoblock/shared/photoblock.sqlite
-PORT=8787
-```
-
-数据库结构变更通过 `migrations/*.sql` 手工执行：
-
-```powershell
-# 本地
-pnpm run cf:migrate:local
-
-# 线上（先备份，再执行新的迁移文件）
-node scripts/init-sqlite.mjs
-```
-
-新增迁移 `0002_login_rate_limit.sql`（登录限流表）。限流逻辑在表缺失时会自动放行并打日志，
-所以「先发代码、后跑迁移」也不会把后台锁死。
-
-Cloudflare Workers 作为备选部署目标仍然可用：
+`mkrro.com` 使用 Cloudflare Workers。Worker 的 `DB` 绑定连接 D1 数据库 `photoblock`。
+运行以下命令构建前端，应用待执行的远程 D1 迁移并发布 Worker。迁移失败时，发布会停止。
 
 ```powershell
 pnpm run build:cf
-pnpm run cf:migrate:remote
 pnpm run cf:deploy
 ```
 
@@ -103,8 +74,23 @@ Cloudflare Workers Builds 建议配置：
 ```text
 安装命令：pnpm install --frozen-lockfile
 构建命令：pnpm run build:cf
-部署命令：pnpm exec wrangler deploy
+生产部署命令：pnpm run cf:deploy
 ```
+
+构建使用的 Cloudflare 令牌需要目标数据库的 D1 编辑权限。
+
+前台注册或登录返回 500 时，在生产 Worker 的 Bindings 中找到 `DB` 指向的数据库，
+进入 D1 Console 检查访客账号表和会话表：
+
+```sql
+SELECT name FROM sqlite_schema
+WHERE type = 'table' AND name IN ('site_users', 'site_sessions')
+ORDER BY name;
+```
+
+如果缺表，在该数据库的 Console 执行 [0003_site_users.sql](migrations/0003_site_users.sql)
+中的两条建表和两条建索引语句，再次运行查询，应返回两张表。已有表和数据会保留。
+已登录 Wrangler 的环境也可直接运行 `pnpm run cf:migrate:remote`，应用并登记待执行的迁移。
 
 生产密钥通过 Wrangler 配置，不要写进仓库：
 
@@ -116,6 +102,13 @@ pnpm exec wrangler secret put CF_ACCESS_TEAM_DOMAIN
 pnpm exec wrangler secret put ALIYUN_OSS_ACCESS_KEY_ID
 pnpm exec wrangler secret put ALIYUN_OSS_ACCESS_KEY_SECRET
 ```
+
+## 可选部署到阿里云 ECS
+
+使用 `pnpm run build:aliyun` 构建前端与 Node 适配器。将产物同步到 ECS，
+为服务配置 `DB_PATH` 和 `PORT`（默认 8787）。备份现有 SQLite 后，在包含
+`migrations/` 的项目目录运行 `node scripts/init-local-db.mjs <DB_PATH>`，再启动
+`node dist/aliyun/server.mjs`。
 
 ## Cloudflare Access
 
@@ -133,7 +126,7 @@ pnpm exec wrangler secret put ALIYUN_OSS_ACCESS_KEY_SECRET
 
 上线前必须完成：
 
-- 把 `wrangler.jsonc` 中的占位 D1 ID 替换为真实 ID。
+- 核对生产 Worker 的 `DB` 绑定与 `wrangler.jsonc` 指向同一 D1 数据库。
 - 在阿里云 OSS 中配置 CORS、RAM 子账号和私有 Bucket。
 - CDN 配置完成后，将 `MEDIA_BASE_URL` 改为
   `https://media.mkrro.com`。
