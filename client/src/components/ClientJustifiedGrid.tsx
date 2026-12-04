@@ -129,14 +129,11 @@ const ClientJustifiedGrid: React.FC<ClientJustifiedGridProps> = ({
                   layout
                   onClick={() => onSelect(item.index)}
                   aria-label={`沉浸式观看：${image.alt}`}
-                  className="group relative shrink-0 overflow-hidden rounded-[2px] bg-white/[0.03] transition-[opacity,box-shadow] duration-300 hover:z-20 hover:shadow-[0_14px_45px_rgba(0,0,0,0.55)] group-hover/grid:opacity-45 hover:!opacity-100 focus-visible:z-20 focus-visible:!opacity-100 focus-visible:outline-none"
+                  className="group relative shrink-0 overflow-hidden rounded-sm border border-border bg-card hover:z-20 hover:border-primary group-hover/grid:opacity-45 hover:!opacity-100 focus-visible:z-20 focus-visible:!opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition! motion-safe:duration-300! motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none! motion-reduce:duration-0!"
                   style={{
                     width: row.height * item.aspect,
                     height: row.height,
                   }}
-                  whileHover={{ scale: 1.025 }}
-                  whileFocus={{ scale: 1.025 }}
-                  whileTap={{ scale: 0.985 }}
                 >
                   <img
                     src={image.src}
@@ -151,7 +148,7 @@ const ClientJustifiedGrid: React.FC<ClientJustifiedGridProps> = ({
                         prev[item.index] ? prev : { ...prev, [item.index]: aspect },
                       );
                     }}
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+                    className="h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out group-hover:opacity-95 motion-safe:group-hover:scale-[1.02] motion-reduce:transition-none"
                   />
                   <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/5 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100" />
 
@@ -160,13 +157,14 @@ const ClientJustifiedGrid: React.FC<ClientJustifiedGridProps> = ({
                   <span className="pointer-events-none absolute bottom-3 right-3 size-7 border-b-2 border-r-2 border-primary opacity-0 transition-all duration-300 group-hover:bottom-2 group-hover:right-2 group-hover:opacity-100 group-focus-visible:opacity-100" />
 
                   <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 px-4 pb-3 text-left opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 md:px-5 md:pb-4">
-                    <span className="block font-mono text-sm font-light tracking-[0.12em] text-white md:text-base">
+                    <span className="tnum block text-sm font-light tracking-[0.12em] text-foreground md:text-base">
                       {String(item.index + 1).padStart(3, '0')}
                     </span>
                     <span className="mt-1 block truncate font-mono text-[9px] tracking-[0.04em] text-white/85 md:text-[11px]">
                       {exif || image.caption || image.alt}
                     </span>
                   </span>
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
                 </motion.button>
               );
             })}

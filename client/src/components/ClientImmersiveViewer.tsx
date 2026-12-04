@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Aperture,
   ChevronLeft,
   ChevronRight,
   Download,
+  Film,
   Maximize,
   Minimize,
   Share2,
@@ -63,7 +64,9 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
 }) => {
   const isOpen = index !== null;
   const currentImage = index !== null ? images[index] : null;
+  const mediaKey = currentImage ? `${index}:${currentImage.src}` : null;
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -73,12 +76,14 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
     Record<number, number>
   >({});
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const filmstripRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
   const dragMoved = useRef(false);
   const touchStartX = useRef<number | null>(null);
 
   const isVideo = currentImage?.artwork?.mediaType === 'video';
+  const reduceMotion = useReducedMotion();
 
   const resetZoom = useCallback(() => {
     setScale(1);
@@ -99,16 +104,22 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
 
   useEffect(() => {
     setLoaded(false);
+    setLoadFailed(false);
     resetZoom();
-  }, [index, resetZoom]);
+  }, [mediaKey, resetZoom]);
+
+  useEffect(() => {
+    if (isOpen) containerRef.current?.focus({ preventScroll: true });
+    else videoRef.current?.pause();
+  }, [isOpen]);
 
   // 胶片条让当前作品保持可见
   useEffect(() => {
     if (index === null) return;
     filmstripRef.current
       ?.querySelector(`[data-thumb="${index}"]`)
-      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  }, [index, isOpen]);
+      ?.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', inline: 'center', block: 'nearest' });
+  }, [index, isOpen, reduceMotion]);
 
   const handleWheel = useCallback(
     (event: React.WheelEvent<HTMLDivElement>) => {
@@ -229,6 +240,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
         onClose();
         return;
       }
+      if (target?.tagName === 'VIDEO') return;
       if (event.key === 'ArrowLeft') goPrev();
       if (event.key === 'ArrowRight') goNext();
       if (/^[1-9]$/.test(event.key)) {
@@ -243,12 +255,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
       if (key === 'd') handleDownload();
     };
     document.addEventListener('keydown', handleKeyDown);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-    };
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [
     isOpen,
     onClose,
@@ -329,11 +336,12 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
       {isOpen && currentImage && (
         <motion.div
           ref={containerRef}
-          initial={{ opacity: 0 }}
+          initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
-          className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-[#070808] text-foreground"
+          transition={{ duration: reduceMotion ? 0 : 0.35, ease: 'easeOut' }}
+          className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-background text-foreground outline-none"
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={currentImage.alt}
@@ -375,7 +383,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                   onClick: handleShare,
                 },
                 {
-                  label: downloading ? '下载中' : '下载原图',
+                  label: downloading ? '下载中' : isVideo ? '下载视频' : '下载原图',
                   icon: <Download className="size-4 md:size-[18px]" />,
                   onClick: handleDownload,
                 },
@@ -388,13 +396,14 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                       <ZoomIn className="size-4 md:size-[18px]" />
                     ),
                   onClick: toggleZoom,
+                  hidden: isVideo,
                 },
                 {
                   label: '关闭',
                   icon: <X className="size-4 md:size-[18px]" />,
                   onClick: onClose,
                 },
-              ].map((action) => (
+              ].filter((action) => !action.hidden).map((action) => (
                 <button
                   key={action.label}
                   type="button"
@@ -417,11 +426,13 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
 
           {/* 主图区 */}
           <div className="relative min-h-0 flex-1">
-            <div
-              className="pointer-events-none absolute inset-[-6rem] scale-110 bg-cover bg-center opacity-75 blur-[48px] saturate-[0.6] brightness-110"
-              style={{ backgroundImage: `url("${currentImage.src}")` }}
-              aria-hidden="true"
-            />
+            {!isVideo && (
+              <div
+                className="pointer-events-none absolute inset-[-6rem] scale-110 bg-cover bg-center opacity-75 blur-[48px] saturate-[0.6] brightness-110"
+                style={{ backgroundImage: `url("${currentImage.src}")` }}
+                aria-hidden="true"
+              />
+            )}
             <div className="pointer-events-none absolute inset-0 bg-black/10" />
 
             {images.length > 1 && (
@@ -429,7 +440,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                 <button
                   type="button"
                   onClick={goPrev}
-                  aria-label="上一张"
+                  aria-label={isVideo ? '上一个视频' : '上一张'}
                   className="absolute left-3 top-1/2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-foreground/85 backdrop-blur-sm transition-colors hover:border-primary hover:text-primary md:left-6 md:size-14"
                 >
                   <ChevronLeft className="size-5 md:size-6" />
@@ -437,7 +448,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                 <button
                   type="button"
                   onClick={goNext}
-                  aria-label="下一张"
+                  aria-label={isVideo ? '下一个视频' : '下一张'}
                   className="absolute right-3 top-1/2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/35 text-foreground/85 backdrop-blur-sm transition-colors hover:border-primary hover:text-primary md:right-6 md:size-14"
                 >
                   <ChevronRight className="size-5 md:size-6" />
@@ -454,10 +465,15 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              {!loaded && (
+              {!loaded && !loadFailed && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center">
-                  <ShutterSpinner size={40} className="animate-spin text-primary" />
+                  <ShutterSpinner size={40} className="motion-safe:animate-spin text-primary" />
                 </div>
+              )}
+              {loadFailed && (
+                <p role="status" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-sm text-muted-foreground">
+                  {isVideo ? '视频无法播放' : '图片无法加载'}
+                </p>
               )}
               <div
                 className="relative flex h-full w-full items-center justify-center"
@@ -480,31 +496,35 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                 )}
                 {isVideo ? (
                   <video
-                    key={currentImage.src}
+                    key={mediaKey}
+                    ref={videoRef}
                     src={currentImage.src}
+                    aria-label={currentImage.alt}
                     controls
                     autoPlay
                     playsInline
                     className={cn(
-                      'h-full w-full object-contain transition-opacity duration-300',
+                      'h-full w-full object-contain transition-opacity duration-300 motion-reduce:transition-none',
                       loaded ? 'opacity-100' : 'opacity-0',
                     )}
-                    onLoadedData={() => setLoaded(true)}
+                    onLoadedMetadata={() => setLoaded(true)}
+                    onError={() => setLoadFailed(true)}
                   />
                 ) : (
                   <motion.img
-                    key={currentImage.src}
+                    key={mediaKey}
                     src={currentImage.src}
                     alt={currentImage.alt}
                     onLoad={() => setLoaded(true)}
+                    onError={() => setLoadFailed(true)}
                     draggable={false}
-                    initial={{ opacity: 0, scale: 0.965, y: 10 }}
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.965, y: 10 }}
                     animate={{
                       opacity: loaded ? 1 : 0,
                       scale: 1,
                       y: 0,
                     }}
-                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
                     className={cn(
                       'relative max-h-full max-w-full select-none object-contain',
                       scale > MIN_SCALE ? 'cursor-grab' : 'cursor-zoom-in',
@@ -536,9 +556,13 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
           {/* EXIF 行：全屏专注模式隐藏 */}
           {!isFullscreen && (
           <div className="relative z-20 flex h-10 shrink-0 items-center gap-2.5 bg-black/60 px-5 md:h-12 md:px-8">
-            <Aperture className="size-4 shrink-0 text-primary" strokeWidth={1.5} />
+            {isVideo ? (
+              <Film className="size-4 shrink-0 text-primary" strokeWidth={1.5} />
+            ) : (
+              <Aperture className="size-4 shrink-0 text-primary" strokeWidth={1.5} />
+            )}
             <p className="truncate font-mono text-[11px] tracking-[0.14em] text-foreground/75 md:text-xs">
-              {exifText(currentImage)}
+              {isVideo ? currentImage.alt : exifText(currentImage)}
             </p>
           </div>
           )}
@@ -567,7 +591,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     resetZoom();
                     onIndexChange(thumbIndex);
                   }}
-                  aria-label={`查看第 ${thumbIndex + 1} 张：${image.alt}`}
+                  aria-label={isVideo ? `播放第 ${thumbIndex + 1} 个视频：${image.alt}` : `查看第 ${thumbIndex + 1} 张：${image.alt}`}
                   aria-current={active}
                   initial={false}
                   animate={{
@@ -578,10 +602,16 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                   whileHover={{ opacity: 1, y: -3, scale: 1.04 }}
                   whileTap={{ scale: 0.93 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-                  className="relative h-10 w-auto shrink-0 md:h-11"
-                  style={{ aspectRatio: aspect }}
+                  className={cn('relative h-10 shrink-0 md:h-11', isVideo ? 'w-36' : 'w-auto')}
+                  style={isVideo ? undefined : { aspectRatio: aspect }}
                 >
-                  <img
+                  {isVideo ? (
+                    <span className="flex h-full items-center gap-2 rounded-sm bg-muted px-3 text-left text-xs text-foreground">
+                      <Film aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
+                      <span className="truncate">{image.alt}</span>
+                    </span>
+                  ) : (
+                    <img
                     src={image.src}
                     alt={image.alt}
                     loading="lazy"
@@ -597,7 +627,8 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     }}
                     className="h-full w-full rounded-[3px] object-cover"
                     draggable={false}
-                  />
+                    />
+                  )}
                   {active && (
                     <motion.span
                       layoutId="filmstrip-active-frame"
@@ -611,7 +642,9 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
           </div>
           <div className="relative z-20 shrink-0 bg-black/60 px-4 py-0.5">
             <p className="text-center font-mono text-[9px] leading-4 tracking-[0.22em] text-foreground/45 md:text-[10px]">
-              ← → / 滑动切换 · 单击 / 滚轮缩放 · 数字跳图 · F 全屏欣赏 · D 下载 · ESC 关闭
+              {isVideo
+                ? '← → / 数字切换 · F 全屏 · D 下载 · ESC 关闭'
+                : '← → / 滑动切换 · 单击 / 滚轮缩放 · 数字跳图 · F 全屏欣赏 · D 下载 · ESC 关闭'}
             </p>
           </div>
           </>
