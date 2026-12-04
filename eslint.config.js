@@ -63,4 +63,11 @@ module.exports = tseslint.config(
       },
     },
   },
+  {
+    files: ['worker/**/*.ts'],
+    rules: {
+      // Worker failures are logged by both Cloudflare and the Node adapter.
+      'no-console': ['error', { allow: ['error'] }],
+    },
+  },
 );
