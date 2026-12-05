@@ -82,7 +82,7 @@ const SiteAuthDialog: React.FC<SiteAuthDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border bg-card text-foreground sm:max-w-sm">
+      <DialogContent className="mobile-form-dialog border-border bg-card text-foreground sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl tracking-[0.08em]">
             {mode === 'login' ? '登录光影集' : '注册新账号'}
@@ -99,9 +99,10 @@ const SiteAuthDialog: React.FC<SiteAuthDialogProps> = ({
             <button
               key={item.key}
               type="button"
+              aria-pressed={mode === item.key}
               onClick={() => setMode(item.key)}
               className={cn(
-                'border-b-2 px-4 pb-2 pt-1 text-sm tracking-[0.14em] transition-colors',
+                'min-h-11 border-b-2 px-4 text-sm tracking-[0.14em] transition-colors',
                 mode === item.key
                   ? 'border-primary text-primary'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -121,8 +122,9 @@ const SiteAuthDialog: React.FC<SiteAuthDialogProps> = ({
               onChange={(event) => setUsername(event.target.value)}
               placeholder="请输入用户名"
               autoComplete="username"
+              autoCapitalize="none"
               maxLength={24}
-              className="border-border bg-background/60"
+              className="h-11 border-border bg-background/60"
             />
           </div>
           <div className="space-y-2">
@@ -137,7 +139,7 @@ const SiteAuthDialog: React.FC<SiteAuthDialogProps> = ({
                 mode === 'register' ? 'new-password' : 'current-password'
               }
               maxLength={64}
-              className="border-border bg-background/60"
+              className="h-11 border-border bg-background/60"
             />
           </div>
           {mode === 'register' && (
@@ -151,14 +153,14 @@ const SiteAuthDialog: React.FC<SiteAuthDialogProps> = ({
                 placeholder="再次输入密码"
                 autoComplete="new-password"
                 maxLength={64}
-                className="border-border bg-background/60"
+                className="h-11 border-border bg-background/60"
               />
             </div>
           )}
           <button
             type="submit"
             disabled={authenticate.isPending}
-            className="h-10 w-full rounded-full bg-primary text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+            className="h-11 w-full rounded-sm bg-primary text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
           >
             {authenticate.isPending
               ? '正在提交…'

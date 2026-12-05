@@ -124,10 +124,10 @@ const PhotosPage: React.FC = () => {
   const error = categoriesError || artworksError;
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
-      <header className="mb-16 text-center md:mb-20">
+    <div className="mx-auto min-w-0 max-w-7xl px-4 pb-16 pt-9 sm:px-6 md:py-28">
+      <header className="mb-7 text-left md:mb-20 md:text-center">
         <h1 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.06em] sm:text-4xl md:text-5xl">
-          {selectedCategory ? selectedCategory.nameZh : '全部作品'}
+          {selectedCategory ? selectedCategory.nameZh : '图片作品'}
         </h1>
         {selectedCategory?.description ? (
           <p className="mx-auto mt-4 max-w-xl text-base tracking-[0.08em] text-foreground/60 md:text-lg">
@@ -140,11 +140,12 @@ const PhotosPage: React.FC = () => {
         )}
       </header>
 
-      <div className="mb-8 flex flex-wrap items-center justify-center gap-3 md:gap-4">
+      <div role="group" aria-label="作品分类" className="mb-5 flex max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain py-1 md:mb-8 md:flex-wrap md:justify-center md:gap-4">
         <button
           type="button"
           onClick={() => handleCategoryClick(null)}
-          className={`rounded-full border px-5 py-2 text-sm transition-all duration-300 ${
+          aria-pressed={selectedCategoryId === null}
+          className={`min-h-11 shrink-0 rounded-sm border px-4 py-2 text-sm transition-all duration-300 ${
             selectedCategoryId === null
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-foreground/25 text-foreground/70 hover:border-foreground/70 hover:text-foreground'
@@ -157,7 +158,8 @@ const PhotosPage: React.FC = () => {
             key={category.id}
             type="button"
             onClick={() => handleCategoryClick(category)}
-            className={`rounded-sm border px-5 py-2 text-sm transition-all duration-300 ${
+            aria-pressed={selectedCategoryId === category.id}
+            className={`min-h-11 shrink-0 rounded-sm border px-4 py-2 text-sm transition-all duration-300 ${
               selectedCategoryId === category.id
                 ? 'border-primary bg-primary/5 text-primary'
                 : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
@@ -193,24 +195,28 @@ const PhotosPage: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
             {visibleArtworks.map((artwork: Artwork, idx: number) => (
               <figure
                 key={artwork.id}
-                className="group cursor-pointer overflow-hidden rounded-sm"
-                onClick={() => openLightbox(idx)}
+                className="min-w-0"
               >
-                <div className="relative aspect-[4/3] overflow-hidden">
+                <button
+                  type="button"
+                  className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-sm border border-border bg-card transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-label={`查看图片：${artwork.title || '未命名作品'}`}
+                  onClick={() => openLightbox(idx)}
+                >
                   <Image
                     src={artwork.imageUrl}
-                    alt={artwork.title || '作品'}
+                    alt=""
                     fill
-                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                    className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.02]"
                     sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   />
-                </div>
+                </button>
                 {artwork.title && (
-                  <figcaption className="mt-3 text-xs text-muted-foreground md:text-sm">
+                  <figcaption className="mt-2 break-words text-sm text-muted-foreground md:mt-3">
                     {artwork.title}
                   </figcaption>
                 )}

@@ -6,10 +6,10 @@ import {
 } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Play, ChevronDown, ChevronUp } from 'lucide-react';
-import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { portfolio } from '@client/src/api';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
+import VideoPreviewModal from '@client/src/components/VideoPreviewModal';
 import type { Artwork, Category } from '@shared/api.interface';
 
 const formatDuration = (seconds: number): string => {
@@ -21,8 +21,10 @@ const formatDuration = (seconds: number): string => {
 const VideosPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const [playingVideo, setPlayingVideo] = React.useState<Artwork | null>(null);
 
   const handleMouseEnter = (id: string) => {
+    if (!window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
     const video = videoRefs.current.get(id);
     if (video) video.play().catch(() => {});
   };
@@ -116,20 +118,18 @@ const VideosPage: React.FC = () => {
   };
 
   const handleVideoClick = (artwork: Artwork) => {
-    logger.debug('[VideosPage] click video:', artwork.id);
-    toast.info('视频播放功能开发中', {
-      description: artwork.title || '敬请期待',
-    });
+    handleMouseLeave(artwork.id);
+    setPlayingVideo(artwork);
   };
 
   const loading = categoriesLoading || artworksLoading;
   const error = categoriesError || artworksError;
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
-      <header className="mb-16 text-center md:mb-20">
+    <div className="mx-auto min-w-0 max-w-7xl px-4 pb-16 pt-9 sm:px-6 md:py-28">
+      <header className="mb-7 text-left md:mb-20 md:text-center">
         <h1 className="title-gradient text-balance font-display text-3xl font-medium tracking-[0.06em] sm:text-4xl md:text-5xl">
-          {selectedCategory ? selectedCategory.nameZh : '全部作品'}
+          {selectedCategory ? selectedCategory.nameZh : '视频作品'}
         </h1>
         {selectedCategory?.description ? (
           <p className="mx-auto mt-4 max-w-xl text-base tracking-[0.08em] text-foreground/60 md:text-lg">
@@ -142,11 +142,12 @@ const VideosPage: React.FC = () => {
         )}
       </header>
 
-      <div className="mb-8 flex flex-wrap items-center justify-center gap-3 md:gap-4 md:mb-8">
+      <div role="group" aria-label="作品分类" className="mb-5 flex max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain py-1 md:mb-8 md:flex-wrap md:justify-center md:gap-4">
         <button
           type="button"
           onClick={() => handleCategoryClick(null)}
-          className={`rounded-full border px-5 py-2 text-sm transition-all duration-300 ${
+          aria-pressed={selectedCategoryId === null}
+          className={`min-h-11 shrink-0 rounded-sm border px-4 py-2 text-sm transition-all duration-300 ${
             selectedCategoryId === null
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-foreground/25 text-foreground/70 hover:border-foreground/70 hover:text-foreground'
@@ -159,7 +160,8 @@ const VideosPage: React.FC = () => {
             key={category.id}
             type="button"
             onClick={() => handleCategoryClick(category)}
-            className={`rounded-sm border px-5 py-2 text-sm transition-all duration-300 ${
+            aria-pressed={selectedCategoryId === category.id}
+            className={`min-h-11 shrink-0 rounded-sm border px-4 py-2 text-sm transition-all duration-300 ${
               selectedCategoryId === category.id
                 ? 'border-primary bg-primary/5 text-primary'
                 : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
@@ -197,14 +199,15 @@ const VideosPage: React.FC = () => {
         <>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {visibleArtworks.map((artwork: Artwork) => (
-              <figure
-                key={artwork.id}
-                className="group cursor-pointer overflow-hidden rounded-sm"
-                onClick={() => handleVideoClick(artwork)}
-                onMouseEnter={() => handleMouseEnter(artwork.id)}
-                onMouseLeave={() => handleMouseLeave(artwork.id)}
-              >
-                <div className="relative aspect-video overflow-hidden bg-black">
+              <figure key={artwork.id} className="min-w-0">
+                <button
+                  type="button"
+                  className="group relative block aspect-video w-full overflow-hidden rounded-sm border border-border bg-card hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-label={`播放视频：${artwork.title || '未命名作品'}`}
+                  onClick={() => handleVideoClick(artwork)}
+                  onMouseEnter={() => handleMouseEnter(artwork.id)}
+                  onMouseLeave={() => handleMouseLeave(artwork.id)}
+                >
                   <video
                     ref={(el) => {
                       if (el) {
@@ -218,19 +221,19 @@ const VideosPage: React.FC = () => {
                     loop
                     playsInline
                     preload="metadata"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                    className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.02]"
                   />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/90 bg-black/40 text-white backdrop-blur-sm transition-transform duration-300 group-hover:scale-110">
-                      <Play size={24} fill="currentColor" className="ml-1" strokeWidth={1.5} />
-                    </div>
-                  </div>
+                  <span className="absolute inset-0 grid place-items-center bg-background/15" aria-hidden="true">
+                    <span className="grid size-12 place-items-center rounded-full border border-foreground/70 bg-background/65 text-foreground backdrop-blur-sm group-hover:border-primary group-hover:text-primary">
+                      <Play size={20} fill="currentColor" strokeWidth={1.5} />
+                    </span>
+                  </span>
                   {artwork.durationSeconds !== null && artwork.durationSeconds !== undefined && (
-                    <div className="absolute bottom-2 right-2 rounded-sm bg-black/60 px-2 py-1 text-xs text-white backdrop-blur-sm tnum">
+                    <span className="absolute bottom-2 right-2 rounded-sm bg-background/75 px-2 py-1 text-xs text-foreground backdrop-blur-sm tnum">
                       {formatDuration(artwork.durationSeconds)}
-                    </div>
+                    </span>
                   )}
-                </div>
+                </button>
                 <figcaption className="mt-3 flex items-center justify-between">
                   <span className="truncate text-sm text-foreground">
                     {artwork.title || '未命名作品'}
@@ -269,6 +272,15 @@ const VideosPage: React.FC = () => {
           )}
         </>
       )}
+      <VideoPreviewModal
+        video={playingVideo && {
+          id: playingVideo.id,
+          src: playingVideo.imageUrl,
+          title: playingVideo.title || '未命名作品',
+          subtitle: playingVideo.location || undefined,
+        }}
+        onClose={() => setPlayingVideo(null)}
+      />
     </div>
   );
 };

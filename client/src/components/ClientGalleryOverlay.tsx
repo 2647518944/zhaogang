@@ -138,7 +138,7 @@ const ClientGalleryOverlay: React.FC<ClientGalleryOverlayProps> = ({
               activationMode="manual"
               inert={isViewing}
             >
-              <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-md">
+              <div className="sticky top-0 z-20 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
                 <div className="mx-auto grid max-w-[110rem] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 py-3 md:grid-cols-[1fr_auto_1fr] md:px-10">
                   <h2 className="flex items-center gap-3 font-display text-xl font-medium">
                     <span className="flex size-9 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary" aria-hidden="true">
@@ -161,7 +161,7 @@ const ClientGalleryOverlay: React.FC<ClientGalleryOverlayProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="flex size-10 items-center justify-center justify-self-end rounded-md border border-border text-foreground/80 hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none! motion-reduce:duration-0!"
+                    className="flex size-11 items-center justify-center justify-self-end rounded-md border border-border text-foreground/80 hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none! motion-reduce:duration-0!"
                     aria-label="关闭作品欣赏"
                   >
                     <X className="size-5" strokeWidth={1.5} />

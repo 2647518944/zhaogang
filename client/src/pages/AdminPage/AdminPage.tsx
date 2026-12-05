@@ -25,6 +25,7 @@ import {
   GripVertical,
   Settings,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   User as UserIcon,
   Handshake,
@@ -58,6 +59,7 @@ const VIDEO_ACCEPT = '.mp4,.mov,.webm';
 
 const ARTWORK_IMAGE_EXTENSIONS = IMAGE_EXTENSIONS;
 const ARTWORK_VIDEO_EXTENSIONS = VIDEO_EXTENSIONS;
+const EMPTY_SELECT_VALUE = '__none__';
 
 function validateArtworkVideoFile(file: File): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
@@ -1732,10 +1734,10 @@ const HeroCarouselPanel: React.FC<{
           {sortedSlides.map((slide: HeroSlide, index: number) => (
             <div
               key={slide.id}
-              className="flex items-center gap-3 p-3 border border-border bg-card hover-elevate transition-colors"
+              className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 border border-border bg-card p-3 transition-colors hover-elevate sm:flex"
             >
               {/* Thumbnail */}
-              <div className="relative w-28 h-16 flex-shrink-0 overflow-hidden bg-muted">
+              <div className="relative h-12 w-full shrink-0 overflow-hidden bg-muted sm:h-16 sm:w-28">
                 {slide.mediaType === 'image' ||
                 (slide.mediaType === 'video' && slide.thumbnailUrl) ? (
                   <Image
@@ -1753,7 +1755,7 @@ const HeroCarouselPanel: React.FC<{
 
               {/* Content */}
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded">
                     {mediaLabel}
                   </span>
@@ -1770,7 +1772,7 @@ const HeroCarouselPanel: React.FC<{
               </div>
 
               {/* Actions */}
-              <div className="flex items-center gap-1 flex-shrink-0">
+              <div className="col-span-2 flex min-w-0 items-center justify-between gap-1 border-t border-border pt-1 sm:shrink-0 sm:justify-start sm:border-0 sm:pt-0">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -1789,14 +1791,14 @@ const HeroCarouselPanel: React.FC<{
                 >
                   <ChevronDown className="h-4 w-4" />
                 </Button>
-                <div className="w-px h-6 bg-border mx-1" />
+                <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
                 <Switch
                   checked={slide.isActive}
                   onCheckedChange={(checked) => handleToggle(slide, checked)}
                   aria-label="启用停用"
                   disabled={toggleMutation.isPending}
                 />
-                <div className="w-px h-6 bg-border mx-1" />
+                <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
                 <Button
                   variant="ghost"
                   size="icon"
@@ -2392,7 +2394,7 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
           {!isEdit && (
             <div
               className={cn(
-                'relative flex flex-col items-center justify-center border-2 border-dashed rounded-md p-8 transition-colors cursor-pointer',
+                'relative flex flex-col items-center justify-center rounded-md border-2 border-dashed p-4 transition-colors sm:p-8',
                 isDragging
                   ? 'border-primary bg-primary/5'
                   : 'border-border hover:border-primary/60 hover:bg-accent/30',
@@ -2403,7 +2405,6 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
             >
               <input
                 ref={fileInputRef}
@@ -2418,6 +2419,7 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
                     <video
                       src={previewUrl}
                       controls
+                      playsInline
                       className="w-full max-h-64 object-contain rounded-sm bg-black/5"
                     />
                   ) : (
@@ -2432,21 +2434,35 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
                   <Button
                     size="icon"
                     variant="outline"
-                    className="absolute top-2 right-2 h-7 w-7"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    className="absolute top-2 right-2 size-11"
+                    onClick={() => {
                       setFile(null);
                       setPreviewUrl('');
+                      if (fileInputRef.current) fileInputRef.current.value = '';
                     }}
                     aria-label="移除文件"
                   >
                     <X className="h-4 w-4" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    更换文件
+                  </Button>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center">
                   <Upload className="h-8 w-8 text-muted-foreground" />
-                  <p className="text-sm font-medium">拖拽文件到这里，或点击选择</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    选择文件
+                  </Button>
                   <p className="text-xs text-muted-foreground">
                     {mediaType === 'image'
                       ? '支持 JPG、PNG、WebP、AVIF、GIF'
@@ -2463,6 +2479,7 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
                 <video
                   src={editItem.imageUrl}
                   controls
+                  playsInline
                   className="w-full max-h-48 object-contain rounded-sm bg-black/5"
                 />
               ) : (
@@ -2508,14 +2525,14 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
               <div className="space-y-1.5">
                 <Label htmlFor="art-series">所属系列</Label>
                 <Select
-                  value={form.seriesId}
-                  onValueChange={(v) => setForm({ ...form, seriesId: v })}
+                  value={form.seriesId || EMPTY_SELECT_VALUE}
+                  onValueChange={(v) => setForm({ ...form, seriesId: v === EMPTY_SELECT_VALUE ? '' : v })}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="art-series" className="w-full">
                     <SelectValue placeholder="选择系列" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">无</SelectItem>
+                    <SelectItem value={EMPTY_SELECT_VALUE}>无</SelectItem>
                     {seriesList.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.titleZh}
@@ -2528,14 +2545,14 @@ const ArtworkDialog: React.FC<ArtworkDialogProps> = ({
               <div className="space-y-1.5">
                 <Label htmlFor="art-category">所属分类</Label>
                 <Select
-                  value={form.categoryId}
-                  onValueChange={(v) => setForm({ ...form, categoryId: v })}
+                  value={form.categoryId || EMPTY_SELECT_VALUE}
+                  onValueChange={(v) => setForm({ ...form, categoryId: v === EMPTY_SELECT_VALUE ? '' : v })}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="art-category" className="w-full">
                     <SelectValue placeholder="选择分类" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">无</SelectItem>
+                    <SelectItem value={EMPTY_SELECT_VALUE}>无</SelectItem>
                     {categoryList.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.nameZh}
@@ -3068,16 +3085,16 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
                   <div>
                     <Label>所属系列</Label>
                     <Select
-                      value={currentItem.form.seriesId}
+                      value={currentItem.form.seriesId || EMPTY_SELECT_VALUE}
                       onValueChange={(value) =>
-                        updateCurrentForm('seriesId', value)
+                        updateCurrentForm('seriesId', value === EMPTY_SELECT_VALUE ? '' : value)
                       }
                     >
                       <SelectTrigger className="mt-1.5 w-full">
                         <SelectValue placeholder="选择系列" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">无</SelectItem>
+                        <SelectItem value={EMPTY_SELECT_VALUE}>无</SelectItem>
                         {seriesList.map((series) => (
                           <SelectItem key={series.id} value={series.id}>
                             {series.titleZh}
@@ -3089,16 +3106,16 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
                   <div>
                     <Label>所属分类</Label>
                     <Select
-                      value={currentItem.form.categoryId}
+                      value={currentItem.form.categoryId || EMPTY_SELECT_VALUE}
                       onValueChange={(value) =>
-                        updateCurrentForm('categoryId', value)
+                        updateCurrentForm('categoryId', value === EMPTY_SELECT_VALUE ? '' : value)
                       }
                     >
                       <SelectTrigger className="mt-1.5 w-full">
                         <SelectValue placeholder="选择分类" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">无</SelectItem>
+                        <SelectItem value={EMPTY_SELECT_VALUE}>无</SelectItem>
                         {categoryList.map((category) => (
                           <SelectItem key={category.id} value={category.id}>
                             {category.nameZh}
@@ -4635,7 +4652,7 @@ const AdminPage: React.FC = () => {
               variant="outline"
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
-              className="admin-logout-button"
+              className="min-h-11 shrink-0 sm:min-h-0"
             >
               <LogOut className="h-4 w-4 mr-2" />
               退出登录
@@ -4645,39 +4662,35 @@ const AdminPage: React.FC = () => {
           {!adminSection ? (
             <section className="admin-landing">
               <div className="admin-landing-heading">
-                <h1>选择管理功能</h1>
-                <p>进入对应页面完成上传、文案维护或站点配置</p>
+                <h1 className="font-display">作品管理</h1>
               </div>
               <div className="admin-landing-grid">
                 <Link
                   to="/admin/upload/image"
                   className="admin-landing-card"
                 >
-                  <span className="admin-landing-index">01</span>
                   <Upload className="h-8 w-8" />
                   <h2>上传</h2>
-                  <p>图片作品、视频作品与首页视频/图片双通道</p>
-                  <span className="admin-card-action">进入上传页面 →</span>
+                  <p>图片、视频与首页轮播</p>
+                  <ChevronRight className="admin-card-arrow size-5" aria-hidden="true" />
                 </Link>
                 <Link
                   to="/admin/copy/homepage"
                   className="admin-landing-card"
                 >
-                  <span className="admin-landing-index">02</span>
                   <Pencil className="h-8 w-8" />
                   <h2>文案</h2>
                   <p>首页文案、个人档案、时间历程与商业合作</p>
-                  <span className="admin-card-action">进入文案页面 →</span>
+                  <ChevronRight className="admin-card-arrow size-5" aria-hidden="true" />
                 </Link>
                 <Link
                   to="/admin/settings"
                   className="admin-landing-card"
                 >
-                  <span className="admin-landing-index">03</span>
                   <Settings className="h-8 w-8" />
                   <h2>站点设置</h2>
                   <p>联系方式、媒体存储与管理员密码</p>
-                  <span className="admin-card-action">进入设置页面 →</span>
+                  <ChevronRight className="admin-card-arrow size-5" aria-hidden="true" />
                 </Link>
               </div>
             </section>
@@ -4688,7 +4701,7 @@ const AdminPage: React.FC = () => {
                   ← 返回管理首页
                 </Link>
                 <div>
-                  <h1>
+                  <h1 className="font-display">
                     {adminSection === 'upload'
                       ? '上传管理'
                       : adminSection === 'copy'
@@ -4830,9 +4843,9 @@ const AdminPage: React.FC = () => {
                         ? '支持 MP4、MOV、WebM，单个视频不超过 100 MB；也可以直接拖拽到这里'
                         : '支持 JPG、PNG、WebP、AVIF、GIF，单张图片不超过 20 MB；也可以直接拖拽到这里'}
                     </p>
-                    <div className="mt-8 flex flex-wrap justify-center gap-4">
+                    <div className="mt-5 grid w-full max-w-md grid-cols-2 gap-2 sm:mt-8 sm:flex sm:flex-wrap sm:justify-center sm:gap-4">
                       <Button
-                        className="admin-primary-button min-w-36"
+                        className="admin-primary-button min-w-0 px-2 sm:min-w-36"
                         onClick={() => {
                           setInitialArtworkFile(null);
                           setEditingArtwork(null);
@@ -4844,7 +4857,7 @@ const AdminPage: React.FC = () => {
                       </Button>
                       <Button
                         variant="outline"
-                        className="admin-secondary-button min-w-36"
+                        className="admin-secondary-button min-w-0 px-2 sm:min-w-36"
                         onDragOver={(event) => {
                           event.preventDefault();
                           setUploadZoneDragging(true);
@@ -4863,23 +4876,23 @@ const AdminPage: React.FC = () => {
                     onValueChange={(v) => setSubTab(v as 'artworks' | 'series' | 'categories')}
                     className="w-full"
                   >
-                    <TabsList className="bg-muted/40 h-auto p-1">
+                    <TabsList className="grid h-auto w-full grid-cols-3 bg-muted/40 p-1 sm:inline-flex sm:w-auto">
                       <TabsTrigger
                         value="artworks"
-                        className="px-4 py-1.5 text-sm data-[state=active]:bg-background"
+                        className="min-h-11 px-1 py-1.5 text-sm data-[state=active]:bg-background sm:min-h-0 sm:px-4"
                       >
                         作品管理
                       </TabsTrigger>
                       <TabsTrigger
                         value="series"
-                        className="px-4 py-1.5 text-sm data-[state=active]:bg-background"
+                        className="min-h-11 px-1 py-1.5 text-sm data-[state=active]:bg-background sm:min-h-0 sm:px-4"
                       >
                         <Star className="h-3.5 w-3.5 mr-1.5" />
                         系列管理
                       </TabsTrigger>
                       <TabsTrigger
                         value="categories"
-                        className="px-4 py-1.5 text-sm data-[state=active]:bg-background"
+                        className="min-h-11 px-1 py-1.5 text-sm data-[state=active]:bg-background sm:min-h-0 sm:px-4"
                       >
                         <GripVertical className="h-3.5 w-3.5 mr-1.5" />
                         分类管理
@@ -4888,7 +4901,7 @@ const AdminPage: React.FC = () => {
                   </Tabs>
 
                   {/* Sub tab content */}
-                  <div className="relative mt-10">
+                  <div className="relative mt-6 sm:mt-10">
                       {subTab === 'artworks' && (
                       <div className="admin-subpage">
                         {/* Toolbar */}
@@ -4904,18 +4917,18 @@ const AdminPage: React.FC = () => {
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-3">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-muted-foreground">系列：</span>
+                          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+                            <div className="min-w-0 space-y-1">
+                              <Label htmlFor="filter-series">系列</Label>
                               <Select
-                                value={filterSeriesId}
-                                onValueChange={setFilterSeriesId}
+                                value={filterSeriesId || EMPTY_SELECT_VALUE}
+                                onValueChange={(value) => setFilterSeriesId(value === EMPTY_SELECT_VALUE ? '' : value)}
                               >
-                                <SelectTrigger className="w-36">
+                                <SelectTrigger id="filter-series" className="w-full sm:w-36">
                                   <SelectValue placeholder="全部" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="">全部</SelectItem>
+                                  <SelectItem value={EMPTY_SELECT_VALUE}>全部</SelectItem>
                                   {seriesList.map((s: Series) => (
                                     <SelectItem key={s.id} value={s.id}>
                                       {s.titleZh}
@@ -4924,17 +4937,17 @@ const AdminPage: React.FC = () => {
                                 </SelectContent>
                               </Select>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-muted-foreground">分类：</span>
+                            <div className="min-w-0 space-y-1">
+                              <Label htmlFor="filter-category">分类</Label>
                               <Select
-                                value={filterCategoryId}
-                                onValueChange={setFilterCategoryId}
+                                value={filterCategoryId || EMPTY_SELECT_VALUE}
+                                onValueChange={(value) => setFilterCategoryId(value === EMPTY_SELECT_VALUE ? '' : value)}
                               >
-                                <SelectTrigger className="w-36">
+                                <SelectTrigger id="filter-category" className="w-full sm:w-36">
                                   <SelectValue placeholder="全部" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="">全部</SelectItem>
+                                  <SelectItem value={EMPTY_SELECT_VALUE}>全部</SelectItem>
                                   {categoryList.map((c: Category) => (
                                     <SelectItem key={c.id} value={c.id}>
                                       {c.nameZh}

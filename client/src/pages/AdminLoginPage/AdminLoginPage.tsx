@@ -7,6 +7,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { useAdminLogin, useAdminStatus } from '@client/src/hooks/useAdmin';
+import { useIsMobile } from '@client/src/hooks/use-mobile';
 
 const getErrMsg = (err: unknown): string => {
   if (err instanceof Error && err.message) return err.message;
@@ -36,6 +37,7 @@ const AdminLoginPage: React.FC = () => {
   const location = useLocation();
   const loginMutation = useAdminLogin();
   const { data: status } = useAdminStatus();
+  const isMobile = useIsMobile();
 
   const from = (location.state as { from?: string })?.from || '/admin';
 
@@ -64,15 +66,15 @@ const AdminLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="w-full max-w-md border border-border rounded-[--radius-sm] bg-card/60 p-8 sm:p-10 shadow-sm">
+    <div className="admin-login-screen flex min-h-dvh items-center justify-center bg-background">
+      <div className="w-full max-w-md rounded-sm border border-border bg-card/60 p-5 sm:p-10">
         <div className="flex flex-col items-center text-center">
           <div className="w-14 h-14 rounded-full border border-border flex items-center justify-center mb-5">
             <ShieldCheck className="h-6 w-6 text-primary" />
           </div>
-          <h2 className="font-display text-2xl tracking-wide text-foreground">
+          <h1 className="font-display text-2xl tracking-wide text-foreground">
             管理后台登录
-          </h2>
+          </h1>
           <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
             请输入管理员账号和密码
           </p>
@@ -87,8 +89,10 @@ const AdminLoginPage: React.FC = () => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="请输入用户名"
-              autoFocus
+              autoFocus={!isMobile && window.matchMedia('(hover: hover)').matches}
               autoComplete="username"
+              autoCapitalize="none"
+              className="h-11"
             />
           </div>
           <div className="space-y-2">
@@ -101,14 +105,14 @@ const AdminLoginPage: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="请输入密码"
-                className="pl-9"
+                className="h-11 pl-9"
                 autoComplete="current-password"
               />
             </div>
           </div>
           <Button
             type="submit"
-            className="w-full"
+            className="h-11 w-full"
             disabled={loginMutation.isPending}
           >
             {loginMutation.isPending && (

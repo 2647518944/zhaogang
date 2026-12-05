@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -46,6 +46,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
   const dragStart = useRef({ x: 0, y: 0, posX: 0, posY: 0 });
 
   const artwork = currentImage?.artwork;
@@ -226,7 +227,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
   const PanelContent: React.FC = () => (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="pb-3">
           {artwork?.quality && (
             <span className="inline-flex rounded-sm bg-foreground/10 px-2 py-0.5 text-[11px] font-medium tracking-wider text-foreground">
@@ -336,7 +337,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
+          transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
           className="photo-lightbox fixed inset-0 z-[100] overflow-hidden"
           onClick={onClose}
           role="dialog"
@@ -351,10 +352,10 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
           />
           <div className="pointer-events-none absolute inset-0 bg-background/45 backdrop-blur-xl" />
 
-          <div className="absolute left-4 top-4 z-30 md:left-6 md:top-6">
+          <div className="photo-lightbox-toolbar absolute left-4 top-4 z-30 md:left-6 md:top-6">
             <Button
               variant="ghost"
-              className="h-10 gap-2 rounded-full bg-background/55 px-4 text-foreground shadow-lg backdrop-blur-md hover:bg-background/80 hover:text-foreground md:h-11 md:px-5"
+              className="h-11 gap-2 rounded-full bg-background/55 px-4 text-foreground backdrop-blur-md hover:bg-background/80 hover:text-foreground md:px-5"
               onClick={(e) => {
                 e.stopPropagation();
                 onClose();
@@ -366,12 +367,12 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
             </Button>
           </div>
 
-          <div className="absolute right-4 top-4 z-30 flex items-center gap-2 md:right-6 md:top-6">
+          <div className="photo-lightbox-toolbar absolute right-4 top-4 z-30 flex items-center gap-2 md:right-6 md:top-6">
             {currentImage && (
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-10 w-10 rounded-full bg-background/55 text-foreground shadow-sm backdrop-blur-md hover:bg-background/80 hover:text-foreground md:hidden"
+                className="size-11 rounded-full bg-background/55 text-foreground backdrop-blur-md hover:bg-background/80 hover:text-foreground md:hidden"
                 onClick={(e) => {
                   e.stopPropagation();
                   setInfoOpen((prev) => !prev);
@@ -418,7 +419,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 initial={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
                 animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                 exit={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
                 className="relative flex h-full w-full max-h-screen max-w-full items-center justify-center p-2 md:p-3"
                 onClick={(e) => e.stopPropagation()}
                 onWheel={handleWheel}
@@ -501,12 +502,11 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 initial={{ y: '100%' }}
                 animate={{ y: 0 }}
                 exit={{ y: '100%' }}
-                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                className="fixed inset-x-0 bottom-0 z-30 max-h-[70vh] overflow-hidden rounded-t-2xl border-t border-border bg-background/95 text-foreground shadow-2xl backdrop-blur-xl md:hidden"
+                transition={{ duration: reducedMotion ? 0 : 0.35, ease: 'easeOut' }}
+                className="photo-info-sheet fixed inset-x-0 bottom-0 z-30 flex max-h-[68dvh] flex-col overflow-hidden rounded-t-lg border-t border-border bg-background/95 text-foreground backdrop-blur-xl md:hidden"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="mx-auto mt-2 h-1 w-12 rounded-full bg-foreground/25" />
-                <div className="px-5 py-4">
+                <div className="min-h-0 flex-1 px-5 py-4">
                   <PanelContent />
                 </div>
               </motion.div>

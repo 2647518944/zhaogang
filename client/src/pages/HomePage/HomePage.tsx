@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useSpring, useTransform, useInView, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +9,7 @@ import { formatDuration } from '@client/src/utils/media-metadata';
 import { UniversalLink } from '@client/src/components/UniversalLink';
 import Image from '@client/src/components/ui/image';
 import ImageLightbox from '@client/src/components/ImageLightbox';
+import VideoPreviewModal from '@client/src/components/VideoPreviewModal';
 import TravelMap from '@client/src/components/TravelMap';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import type { LightboxImage } from '@client/src/components/ImageLightbox';
@@ -896,99 +896,9 @@ type ShowcaseVideo = {
   subtitle?: string;
 };
 
-const VideoPreviewModal: React.FC<{
-  video: ShowcaseVideo | null;
-  onClose: () => void;
-}> = ({ video, onClose }) => {
-  useEffect(() => {
-    if (!video) return;
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose, video]);
-
-  return createPortal(
-    <AnimatePresence>
-      {video && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.28, ease: 'easeOut' }}
-          className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden bg-background/96 p-4 md:p-10"
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`播放视频：${video.title}`}
-          data-native-cursor="true"
-        >
-          <div
-            className="pointer-events-none absolute inset-[-5rem] scale-110 bg-cover bg-center opacity-20 blur-3xl"
-            style={{
-              backgroundImage: `url("${video.poster || HERO_IMAGE_URL}")`,
-            }}
-          />
-          <div className="pointer-events-none absolute inset-0 bg-background/75" />
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute right-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-foreground/15 bg-background/60 text-foreground/80 backdrop-blur-md transition-colors hover:border-primary/60 hover:text-primary md:right-8 md:top-8"
-            aria-label="关闭视频"
-          >
-            <X size={22} strokeWidth={1.5} />
-          </button>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-[92rem]"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <video
-              key={video.id}
-              src={video.src}
-              poster={video.poster}
-              controls
-              autoPlay
-              playsInline
-              preload="metadata"
-              className="max-h-[82vh] w-full bg-black object-contain"
-            />
-            <div className="mt-4 flex items-end justify-between gap-5">
-              <div>
-                <p className="font-display text-xl font-light text-foreground md:text-2xl">
-                  {video.title}
-                </p>
-                {video.subtitle && (
-                  <p className="mt-1.5 text-sm text-muted-foreground">
-                    {video.subtitle}
-                  </p>
-                )}
-              </div>
-              <span className="hidden font-mono text-[9px] uppercase tracking-[0.28em] text-foreground/35 md:block">
-                Cinematic Film
-              </span>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    document.body,
-  );
-};
-
 const VideoHeroSection: React.FC = () => {
   const copy = useHomepageCopy();
+  const reducedMotion = useReducedMotion();
   const [playerOpen, setPlayerOpen] = useState(false);
   const { data: heroSlides = [] } = useQuery<HeroSlide[]>({
     queryKey: ['hero-slides', 'active'],
@@ -1026,13 +936,13 @@ const VideoHeroSection: React.FC = () => {
   const scrollToImages = () => {
     document
       .getElementById('image-works')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      ?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
   };
 
   return (
     <section
       id="video-works"
-      className="video-hero-stage relative isolate -mt-20 flex min-h-[calc(100svh-4rem)] items-end overflow-hidden"
+      className="video-hero-stage relative isolate -mt-20 flex min-h-[clamp(26rem,78svh,44rem)] items-end overflow-hidden md:min-h-[calc(100svh-4rem)]"
     >
       <div
         className={cn(
@@ -1058,7 +968,7 @@ const VideoHeroSection: React.FC = () => {
             key={activeVideo.id}
             src={activeVideo.src}
             poster={activeVideo.poster || HERO_IMAGE_URL}
-            autoPlay
+            autoPlay={!reducedMotion}
             muted
             loop
             playsInline
@@ -1085,14 +995,14 @@ const VideoHeroSection: React.FC = () => {
         <i />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[110rem] px-6 pb-14 pt-32 md:px-12 md:pb-20 md:pt-40">
+      <div className="relative z-10 mx-auto w-full max-w-[110rem] px-5 pb-9 pt-24 md:px-12 md:pb-20 md:pt-40">
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="mr-auto max-w-4xl text-left"
         >
-          <div className="mb-6 flex items-center justify-start gap-4">
+          <div className="mb-4 flex items-center justify-start gap-4 md:mb-6">
             <span className="h-px w-12 bg-primary" />
             <span className="font-mono text-[9px] uppercase tracking-[0.4em] text-primary/80 md:text-[10px]">
               Cinematic Stories
@@ -1103,17 +1013,17 @@ const VideoHeroSection: React.FC = () => {
               {copy.heroSlogan}
             </h1>
           )}
-          <p className="mt-5 max-w-xl text-sm leading-7 text-foreground/65 md:text-base">
+          <p className="mt-4 max-w-xl text-sm leading-6 text-foreground/80 md:mt-5 md:text-base md:leading-7 md:text-foreground/65">
             {activeVideo?.subtitle ||
               '让影像在时间里流动，让每一次按下快门都有回声。'}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-3">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap md:mt-9">
             {activeVideo ? (
               <button
                 type="button"
                 onClick={() => setPlayerOpen(true)}
-                className="group inline-flex min-h-11 items-center gap-3 rounded-full border border-foreground/20 bg-background/30 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/85 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors duration-300 hover:bg-primary/90 md:gap-3 md:rounded-full md:border-foreground/20 md:bg-background/30 md:px-6 md:text-foreground/85 md:hover:border-primary/70 md:hover:bg-background/45 md:hover:text-primary"
               >
                 <Play size={14} strokeWidth={1.5} />
                 播放视频
@@ -1121,7 +1031,7 @@ const VideoHeroSection: React.FC = () => {
             ) : (
               <UniversalLink
                 to="/works/videos"
-                className="group inline-flex min-h-11 items-center gap-3 rounded-full border border-foreground/20 bg-background/30 px-6 text-[10px] font-medium tracking-[0.24em] text-foreground/85 backdrop-blur-md transition-all duration-300 hover:border-primary/70 hover:text-primary"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors duration-300 hover:bg-primary/90 md:gap-3 md:rounded-full md:border-foreground/20 md:bg-background/30 md:px-6 md:text-foreground/85 md:hover:border-primary/70 md:hover:bg-background/45 md:hover:text-primary"
               >
                 浏览视频
               </UniversalLink>
@@ -1129,7 +1039,7 @@ const VideoHeroSection: React.FC = () => {
             <button
               type="button"
               onClick={scrollToImages}
-              className="inline-flex min-h-11 items-center gap-3 px-3 text-[10px] font-medium tracking-[0.2em] text-foreground/50 transition-colors hover:text-primary"
+              className="inline-flex min-h-11 items-center justify-center rounded-sm border border-border bg-background/45 px-3 text-sm font-medium text-foreground transition-colors hover:border-primary hover:text-primary md:border-transparent md:bg-transparent md:text-foreground/70"
             >
               浏览图片
             </button>
@@ -1250,14 +1160,14 @@ const ImageShowcaseSection: React.FC = () => {
         </motion.div>
         <UniversalLink
           to="/works/photos"
-          className="pill-btn px-5 py-2 text-[10px] font-medium tracking-[0.2em]"
+          className="pill-btn min-h-11 px-5 py-2 text-xs font-medium tracking-[0.12em]"
         >
           查看全部图片
           <span>→</span>
         </UniversalLink>
       </div>
 
-      <div className="relative mx-auto mt-6 h-[clamp(11rem,22vw,18rem)] w-full max-w-[110rem] md:mt-8">
+      <div className="relative mx-auto mt-6 aspect-[4/3] w-[calc(100%-2rem)] max-w-[110rem] md:mt-8 md:aspect-auto md:h-[clamp(11rem,22vw,18rem)] md:w-full">
         {items.length > 1 && previousFar && (
           <motion.button
             key={`previous-far-${previousFar.id}`}
@@ -1267,7 +1177,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex - 2)}
             aria-label={`查看更早图片：${previousFar.title}`}
-            className="group absolute -left-[15%] top-[23%] z-[8] h-[55%] w-[27%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.10] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:left-[7%] md:w-[13%] md:opacity-[0.16]"
+            className="group absolute left-[7%] top-[23%] z-[8] hidden h-[55%] w-[13%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.16] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:block"
           >
             <Image
               src={previousFar.src}
@@ -1289,7 +1199,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex - 1)}
             aria-label={`查看上一张：${previous.title}`}
-            className="group absolute -left-[5%] top-[12%] z-10 h-[76%] w-[31%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-20 transition-opacity duration-500 hover:opacity-50 md:left-[17.5%] md:w-[18%] md:opacity-35"
+            className="group absolute left-[17.5%] top-[12%] z-10 hidden h-[76%] w-[18%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-35 transition-opacity duration-500 hover:opacity-50 md:block"
           >
             <Image
               src={previous.src}
@@ -1312,7 +1222,7 @@ const ImageShowcaseSection: React.FC = () => {
             onClick={openCurrent}
             aria-label={`查看图片信息：${current.title}`}
             className={cn(
-              'group absolute left-1/2 top-0 z-20 h-full w-[68%] -translate-x-1/2 cursor-zoom-in overflow-hidden border border-foreground/15 bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
+              'group absolute left-1/2 top-0 z-20 h-full w-full -translate-x-1/2 cursor-zoom-in overflow-hidden rounded-sm border border-foreground/15 bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
             )}
           >
             <Image
@@ -1320,7 +1230,7 @@ const ImageShowcaseSection: React.FC = () => {
               alt={current.title}
               fill
               priority
-              sizes="(max-width: 768px) 68vw, 38vw"
+              sizes="(max-width: 767px) calc(100vw - 2rem), 38vw"
               className="object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.018]"
             />
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-background/5" />
@@ -1336,7 +1246,7 @@ const ImageShowcaseSection: React.FC = () => {
                   </span>
                 )}
               </span>
-              <span className="hidden shrink-0 font-mono text-[9px] tracking-[0.24em] text-foreground/45 sm:block">
+              <span className="hidden shrink-0 font-mono text-[9px] tracking-[0.24em] text-foreground/45 tnum md:block">
                 {String(activeIndex + 1).padStart(2, '0')} /{' '}
                 {String(items.length).padStart(2, '0')}
               </span>
@@ -1353,7 +1263,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex + 1)}
             aria-label={`查看下一张：${next.title}`}
-            className="group absolute -right-[5%] top-[12%] z-10 h-[76%] w-[31%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-20 transition-opacity duration-500 hover:opacity-50 md:right-[17.5%] md:w-[18%] md:opacity-35"
+            className="group absolute right-[17.5%] top-[12%] z-10 hidden h-[76%] w-[18%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-35 transition-opacity duration-500 hover:opacity-50 md:block"
           >
             <Image
               src={next.src}
@@ -1375,7 +1285,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex + 2)}
             aria-label={`查看更后图片：${nextFar.title}`}
-            className="group absolute -right-[15%] top-[23%] z-[8] h-[55%] w-[27%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.10] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:right-[7%] md:w-[13%] md:opacity-[0.16]"
+            className="group absolute right-[7%] top-[23%] z-[8] hidden h-[55%] w-[13%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.16] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:block"
           >
             <Image
               src={nextFar.src}
@@ -1390,7 +1300,20 @@ const ImageShowcaseSection: React.FC = () => {
 
       </div>
 
-      <p className="mx-auto mt-3 max-w-[110rem] px-6 text-center font-mono text-[8px] uppercase tracking-[0.3em] text-foreground/30 md:px-12">
+      {items.length > 1 && (
+        <div className="mt-3 flex items-center justify-center gap-4 md:hidden">
+          <button type="button" aria-label="上一张图片" onClick={() => goTo(activeIndex - 1)} className="grid size-11 place-items-center rounded-sm border border-border transition-colors hover:border-primary">
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+          <span aria-live="polite" className="min-w-14 text-center text-xs text-muted-foreground tnum">
+            {String(activeIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+          </span>
+          <button type="button" aria-label="下一张图片" onClick={() => goTo(activeIndex + 1)} className="grid size-11 place-items-center rounded-sm border border-border transition-colors hover:border-primary">
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <p className="mx-auto mt-3 hidden max-w-[110rem] px-6 text-center font-mono text-[8px] uppercase tracking-[0.3em] text-foreground/30 md:block md:px-12">
         {isLoading
           ? 'Loading selected photography'
           : 'Click the edges to explore'}

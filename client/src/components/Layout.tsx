@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { Menu, X, ChevronDown, Camera } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
@@ -37,6 +37,7 @@ const Nav = () => {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const { user, logout } = useSiteAuth();
   const isMobile = useIsMobile();
+  const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
   const logoBtnRef = useRef<HTMLButtonElement>(null);
@@ -94,16 +95,16 @@ const Nav = () => {
     <header
       className={cn(
         'site-header fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-out',
-        scrolled ? 'nav-scrolled' : 'nav-top',
+        scrolled || mobileOpen ? 'nav-scrolled' : 'nav-top',
       )}
     >
-      <nav className="site-nav mx-auto grid max-w-[110rem] grid-cols-[1fr_auto_1fr] items-center px-4 py-1 md:px-10 lg:px-12">
+      <nav className="site-nav mx-auto grid min-h-14 max-w-[110rem] grid-cols-[1fr_auto_1fr] items-center py-1 md:min-h-0 md:px-10 lg:px-12">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <button
             ref={logoBtnRef}
             onClick={handleBrandClick}
-            className="logo-brand group shrink-0 transition-transform hover:scale-[1.02] active:scale-95"
+            className="logo-brand group flex min-h-11 shrink-0 items-center transition-transform hover:scale-[1.02] active:scale-95 md:min-h-0"
             aria-label="返回首页"
           >
             <img
@@ -219,9 +220,10 @@ const Nav = () => {
         ) : (
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="col-start-3 justify-self-end p-1 text-foreground transition-colors hover:text-primary"
+            className="col-start-3 grid size-11 place-items-center justify-self-end rounded-sm border border-border bg-background/60 text-foreground transition-colors hover:border-primary hover:text-primary"
             aria-label={mobileOpen ? '关闭菜单' : '打开菜单'}
             aria-expanded={mobileOpen}
+            aria-controls={mobileOpen ? 'mobile-site-menu' : undefined}
           >
             {mobileOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
@@ -232,24 +234,26 @@ const Nav = () => {
       <AnimatePresence>
         {isMobile && mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            id="mobile-site-menu"
+            initial={{ opacity: 0, y: reducedMotion ? 0 : -10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="border-t border-border bg-background/95 backdrop-blur-md"
+            exit={{ opacity: 0, y: reducedMotion ? 0 : -10 }}
+            transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
+            className="mobile-site-menu overflow-y-auto overscroll-contain border-t border-border bg-background/95 backdrop-blur-md"
           >
-            <ul className="flex flex-col px-6 py-3">
+            <ul className="grid grid-cols-2 gap-x-3 py-3">
               {primaryNavItems.map((item) => (
                 <li
                   key={item.label}
-                  className="border-b border-border/45 last:border-b-0"
+                  className={item.to.startsWith('/works/') ? '' : 'col-span-2 border-b border-border/45'}
                 >
                   <button
                     type="button"
                     onClick={() => handleNavClick(item.to)}
                     aria-current={isNavActive(item.to) ? 'page' : undefined}
                     className={cn(
-                      'w-full py-3.5 text-left text-sm font-medium tracking-[0.14em] transition-colors hover:text-primary',
+                      'min-h-11 w-full py-3 text-left text-sm font-medium tracking-[0.12em] transition-colors hover:text-primary',
+                      item.to.startsWith('/works/') && 'mb-2 rounded-sm border border-border bg-card px-4 hover:border-primary',
                       isNavActive(item.to)
                         ? 'text-primary'
                         : 'text-foreground/85',
@@ -259,7 +263,7 @@ const Nav = () => {
                   </button>
                 </li>
               ))}
-              <li className="pt-3">
+              <li className="col-span-2 pt-3">
                 {user ? (
                   <div className="space-y-3">
                     <button
@@ -268,7 +272,7 @@ const Nav = () => {
                         setMobileOpen(false);
                         setGalleryOpen(true);
                       }}
-                      className="w-full rounded-full bg-primary py-2.5 text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90"
+                      className="min-h-11 w-full rounded-sm bg-primary px-3 text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90"
                     >
                       沉浸式作品欣赏
                     </button>
@@ -279,7 +283,7 @@ const Nav = () => {
                         setMobileOpen(false);
                         navigate('/dashboard');
                       }}
-                      className="flex min-w-0 items-center gap-2 truncate text-left text-sm tracking-[0.08em] text-foreground/85"
+                      className="flex min-h-11 min-w-0 items-center gap-2 truncate text-left text-sm tracking-[0.08em] text-foreground/85"
                     >
                       <Camera className="size-4 shrink-0 text-primary" />
                       <span className="truncate">{user.username}</span>
@@ -292,7 +296,7 @@ const Nav = () => {
                         logout.mutate();
                       }}
                       disabled={logout.isPending}
-                      className="rounded-full border border-border px-4 py-1.5 text-xs tracking-[0.16em] text-foreground/85 transition-colors hover:border-primary hover:text-primary disabled:opacity-60"
+                      className="min-h-11 shrink-0 rounded-sm border border-border px-3 text-xs tracking-[0.16em] text-foreground/85 transition-colors hover:border-primary hover:text-primary disabled:opacity-60"
                     >
                       退出登录
                     </button>
@@ -305,7 +309,7 @@ const Nav = () => {
                       setMobileOpen(false);
                       setAuthOpen(true);
                     }}
-                    className="w-full rounded-full bg-primary py-2.5 text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90"
+                    className="min-h-11 w-full rounded-sm bg-primary px-3 text-sm font-semibold tracking-[0.16em] text-primary-foreground transition-colors hover:bg-primary/90"
                   >
                     客户登录
                   </button>
@@ -890,6 +894,7 @@ const Footer = () => {
 
 const Layout = () => {
   const location = useLocation();
+  const reducedMotion = useReducedMotion();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isDashboardRoute = location.pathname.startsWith('/dashboard');
   useScrollReveal(location.pathname);
@@ -899,10 +904,10 @@ const Layout = () => {
       {!isAdminRoute && <Nav />}
       <motion.main
         key={location.pathname}
-        className={cn('flex-1', !isAdminRoute && 'pt-20')}
-        initial={{ opacity: 0, y: 14 }}
+        className={cn('min-w-0 flex-1', !isAdminRoute && 'site-main')}
+        initial={{ opacity: 0, y: reducedMotion ? 0 : 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
         <Outlet />
       </motion.main>
