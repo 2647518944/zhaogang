@@ -259,14 +259,15 @@ const TravelMap: React.FC<Props> = ({ className }) => {
     commitView(clampView({ lng, lat, zoom: z1 }));
   };
 
-  // 滚轮缩放：以鼠标所在位置为锚点。已在最小缩放还继续缩小时不拦截，
-  // 让页面照常滚动。
+  // 滚轮缩放：以鼠标所在位置为锚点。默认不接管滚轮，页面照常上下滚动；
+  // 只有按住 Ctrl / ⌘（以及触控板双指捏合，浏览器会带上 ctrlKey）才缩放地图。
   useEffect(() => {
     const el = mapRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
       const current = viewRef.current.zoom;
-      const factor = e.deltaY < 0 ? 1.28 : 1 / 1.28;
+      const factor = Math.min(1.4, Math.max(0.7, Math.exp(-e.deltaY * 0.0025)));
       const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current * factor));
       if (Math.abs(next - current) < 0.0005) return;
       e.preventDefault();
@@ -506,6 +507,9 @@ const TravelMap: React.FC<Props> = ({ className }) => {
             }`}
           >
             {zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}×
+          </span>
+          <span className="pointer-events-none hidden select-none pl-1 text-[10px] text-[color:var(--text)] opacity-30 sm:inline">
+            Ctrl + 滚轮缩放
           </span>
         </div>
 
