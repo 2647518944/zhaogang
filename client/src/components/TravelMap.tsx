@@ -365,15 +365,15 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           都是原生分辨率，所以能一路看清到县、到街道。边缘渐隐融入页面。 */}
       <div
         ref={mapRef}
-        className={`relative mx-auto w-full max-w-[80rem] overflow-hidden ${
+        className={`relative w-full overflow-hidden ${
           panning ? 'cursor-grabbing' : zoom > MIN_ZOOM ? 'cursor-grab' : ''
         }`}
         style={{
           aspectRatio: '1000 / 520',
           maskImage:
-            'linear-gradient(to right, transparent, black 4%, black 96%, transparent)',
+            'linear-gradient(to right, transparent, black 1.5%, black 98.5%, transparent)',
           WebkitMaskImage:
-            'linear-gradient(to right, transparent, black 4%, black 96%, transparent)',
+            'linear-gradient(to right, transparent, black 1.5%, black 98.5%, transparent)',
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
