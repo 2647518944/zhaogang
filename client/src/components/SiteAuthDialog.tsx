@@ -105,7 +105,7 @@ const SiteAuthDialog: React.FC<SiteAuthDialogProps> = ({
                 'min-h-11 border-b-2 px-4 text-sm tracking-[0.14em] transition-colors',
                 mode === item.key
                   ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
+                  : 'border-transparent text-muted-foreground hover:text-primary',
               )}
             >
               {item.label}
