@@ -16,6 +16,7 @@ import type { LightboxImage } from '@client/src/components/ImageLightbox';
 import { cn } from '@client/src/lib/utils';
 import { getFeaturedSeries, getCategoryList, getFeaturedVideos, getFeaturedImages, incrementArtworkView, getHomepageCopy, getSiteSettings, getSeriesList, getHeroSlides } from '@client/src/api/portfolio';
 import { useSiteStats } from '@client/src/hooks/useSiteStats';
+import { useMediaSwipe } from '@client/src/hooks/useMediaSwipe';
 import { buildJourneyEntries } from '@client/src/utils/journey';
 import type { Artwork, Series, Category, HomepageCopy, HeroSlide } from '@shared/api.interface';
 
@@ -273,7 +274,7 @@ const AnimatedNumber: React.FC<{ value: number }> = ({ value }) => {
   return (
     <div
       ref={ref}
-      className="font-display text-4xl font-light tracking-[0.04em] text-foreground [font-variant-numeric:tabular-nums] md:text-6xl"
+      className="tnum text-4xl font-light tracking-[0.04em] text-foreground md:text-6xl"
     >
       <motion.span>{display}</motion.span>
     </div>
@@ -579,7 +580,7 @@ const HeroSection: React.FC = () => {
         >
           <UniversalLink
             to="/works/photos"
-            className="group inline-flex min-h-11 items-center justify-center gap-3 rounded-full border border-primary bg-primary px-6 text-[10px] font-medium tracking-[0.24em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
+            className="group inline-flex min-h-11 items-center justify-center gap-3 rounded-button border border-primary bg-primary px-6 text-[10px] font-medium tracking-[0.24em] text-primary-foreground transition-all duration-300 hover:bg-primary/90"
           >
             进入作品
             <span className="transition-transform duration-300 group-hover:translate-x-1">
@@ -900,6 +901,7 @@ const VideoHeroSection: React.FC = () => {
   const copy = useHomepageCopy();
   const reducedMotion = useReducedMotion();
   const [playerOpen, setPlayerOpen] = useState(false);
+  const [selectedSrc, setSelectedSrc] = useState<string | null>(null);
   const { data: heroSlides = [] } = useQuery<HeroSlide[]>({
     queryKey: ['hero-slides', 'active'],
     queryFn: () => getHeroSlides(true),
@@ -913,7 +915,7 @@ const VideoHeroSection: React.FC = () => {
     retry: 1,
   });
 
-  const videos: ShowcaseVideo[] = [
+  const candidates: ShowcaseVideo[] = [
     ...heroSlides
       .filter((slide) => slide.mediaType === 'video')
       .map((slide) => ({
@@ -931,7 +933,18 @@ const VideoHeroSection: React.FC = () => {
       subtitle: video.location || undefined,
     })),
   ];
-  const activeVideo = videos[0];
+  const seenSources = new Set<string>();
+  const videos = candidates.filter(({ src }) => {
+    if (!src || seenSources.has(src)) return false;
+    seenSources.add(src);
+    return true;
+  });
+  const activeIndex = Math.max(0, videos.findIndex(({ src }) => src === selectedSrc));
+  const activeVideo = videos[activeIndex];
+  const stepVideo = videos.length > 1 ? (step: -1 | 1) => {
+    setSelectedSrc(videos[(activeIndex + step + videos.length) % videos.length].src);
+  } : undefined;
+  const swipe = useMediaSwipe(stepVideo);
 
   const scrollToImages = () => {
     document
@@ -942,7 +955,8 @@ const VideoHeroSection: React.FC = () => {
   return (
     <section
       id="video-works"
-      className="video-hero-stage relative isolate -mt-20 flex min-h-[clamp(26rem,78svh,44rem)] items-end overflow-hidden md:min-h-[calc(100svh-4rem)]"
+      className={cn('video-hero-stage relative isolate -mt-20 flex items-end overflow-hidden', stepVideo && 'media-swipe')}
+      {...(!playerOpen && swipe)}
     >
       <div
         className={cn(
@@ -961,11 +975,14 @@ const VideoHeroSection: React.FC = () => {
             setPlayerOpen(true);
           }
         }}
-        aria-label={activeVideo ? '播放首页视频' : undefined}
+        aria-label={activeVideo ? `播放首页视频：${activeVideo.title}` : undefined}
       >
         {activeVideo ? (
-          <video
-            key={activeVideo.id}
+          <motion.video
+            key={activeVideo.src}
+            initial={{ opacity: reducedMotion ? 1 : 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : 0.3 }}
             src={activeVideo.src}
             poster={activeVideo.poster || HERO_IMAGE_URL}
             autoPlay={!reducedMotion}
@@ -995,7 +1012,7 @@ const VideoHeroSection: React.FC = () => {
         <i />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[110rem] px-5 pb-9 pt-24 md:px-12 md:pb-20 md:pt-40">
+      <div className="video-hero-copy relative z-10 mx-auto w-full max-w-[110rem] px-5 pb-9 pt-24 md:px-12 md:pb-20 md:pt-40">
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1031,7 +1048,7 @@ const VideoHeroSection: React.FC = () => {
             ) : (
               <UniversalLink
                 to="/works/videos"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors duration-300 hover:bg-primary/90 md:gap-3 md:rounded-full md:border-foreground/20 md:bg-background/30 md:px-6 md:text-foreground/85 md:hover:border-primary/70 md:hover:bg-background/45 md:hover:text-primary"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-button border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors duration-300 hover:bg-primary/90 md:gap-3 md:border-foreground/20 md:bg-background/30 md:px-6 md:text-foreground/85 md:hover:border-primary/70 md:hover:bg-background/45 md:hover:text-primary"
               >
                 浏览视频
               </UniversalLink>
@@ -1047,14 +1064,24 @@ const VideoHeroSection: React.FC = () => {
         </motion.div>
       </div>
 
-      <div className="absolute bottom-8 right-6 z-10 hidden items-center gap-4 font-mono text-[8px] uppercase tracking-[0.3em] text-foreground/35 md:flex md:right-12">
-        <span>Film 01</span>
-        <span className="h-px w-14 bg-foreground/20" />
-        <span>Scroll to explore</span>
-      </div>
+      {stepVideo && (
+        <div className="absolute right-5 top-24 z-10 flex max-w-[85%] items-center gap-1 rounded-sm bg-background/65 px-1 text-foreground backdrop-blur-sm md:bottom-8 md:right-12 md:top-auto">
+          <button type="button" aria-label="上一个视频" onClick={() => stepVideo(-1)} className="grid size-11 shrink-0 place-items-center hover:text-primary">
+            <ChevronLeft size={18} strokeWidth={1.5} />
+          </button>
+          <span aria-live="polite" aria-atomic="true" className="flex min-w-0 items-center gap-2 text-xs">
+            <span className="truncate">{activeVideo.title}</span>
+            <span className="tnum shrink-0 text-foreground/65">{activeIndex + 1} / {videos.length}</span>
+          </span>
+          <button type="button" aria-label="下一个视频" onClick={() => stepVideo(1)} className="grid size-11 shrink-0 place-items-center hover:text-primary">
+            <ChevronRight size={18} strokeWidth={1.5} />
+          </button>
+        </div>
+      )}
 
       <VideoPreviewModal
         video={playerOpen && activeVideo ? activeVideo : null}
+        onStep={stepVideo}
         onClose={() => setPlayerOpen(false)}
       />
     </section>
@@ -1135,6 +1162,8 @@ const ImageShowcaseSection: React.FC = () => {
     }
   };
 
+  const swipe = useMediaSwipe(items.length > 1 ? (step) => goTo(activeIndex + step) : undefined);
+
   const motionTransition = reducedMotion
     ? { duration: 0 }
     : { duration: 0.58, ease: [0.22, 1, 0.36, 1] as const };
@@ -1167,7 +1196,13 @@ const ImageShowcaseSection: React.FC = () => {
         </UniversalLink>
       </div>
 
-      <div className="relative mx-auto mt-6 aspect-[4/3] w-[calc(100%-2rem)] max-w-[110rem] md:mt-8 md:aspect-auto md:h-[clamp(11rem,22vw,18rem)] md:w-full">
+      <div
+        className={cn(
+          'relative mx-auto mt-6 aspect-[4/3] w-[calc(100%-2rem)] max-w-[110rem] md:mt-8 md:aspect-auto md:h-[clamp(11rem,22vw,18rem)] md:w-full',
+          items.length > 1 && 'media-swipe',
+        )}
+        {...swipe}
+      >
         {items.length > 1 && previousFar && (
           <motion.button
             key={`previous-far-${previousFar.id}`}
@@ -1539,7 +1574,7 @@ const VideoPlayerModal: React.FC<{
 };
 
 const VideoSkeleton: React.FC = () => (
-  <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-6 sm:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
+  <div className="mobile-swipe-rail mx-auto grid w-full max-w-7xl gap-4 px-6 md:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
     {[0, 1, 2, 3, 4, 5].map((i: number) => (
       <div key={i} className="aspect-video w-full animate-pulse rounded-sm bg-muted" />
     ))}
@@ -1620,7 +1655,7 @@ const VideoSection: React.FC = () => {
 
   return (
     <section
-      id="video-works"
+      id="featured-videos"
       className="relative overflow-hidden pt-24 pb-16 md:pt-32 md:pb-20"
     >
       <SectionMotif variant="cine-ribbon" />
@@ -1633,7 +1668,7 @@ const VideoSection: React.FC = () => {
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="relative z-10 mx-auto mb-16 max-w-3xl px-6 text-center md:mb-20 md:px-12"
       >
-        <h2 className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
+        <h2 id="featured-videos-heading" className="title-gradient text-balance font-display text-2xl font-medium tracking-[0.08em] sm:text-3xl md:text-5xl">
           {videoTitle}
         </h2>
         {videoDescription && (
@@ -1652,7 +1687,7 @@ const VideoSection: React.FC = () => {
       )}
 
       {data && data.length > 0 && (
-        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-6 sm:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
+        <div role="region" aria-labelledby="featured-videos-heading" className="mobile-swipe-rail relative z-10 mx-auto grid w-full max-w-7xl scroll-px-6 gap-4 px-6 md:grid-cols-2 md:gap-5 md:px-12 lg:grid-cols-3">
           {data.map((video: Artwork, index: number) => (
             <motion.div
               key={video.id}
@@ -1729,7 +1764,7 @@ const VideoSection: React.FC = () => {
                   >
                     <Download size={14} strokeWidth={1.5} />
                   </span>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-primary">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-button bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-primary">
                     <Maximize2 size={14} strokeWidth={1.5} />
                   </span>
                 </div>
@@ -2081,7 +2116,6 @@ const StatsSection: React.FC = () => {
 
   return (
     <section className="stats-stage py-[3.6rem] md:py-[4.8rem]">
-      <span className="stats-light-sweep" aria-hidden="true" />
       <SectionMotif variant="orbit" />
       <SectionMotif variant="metric-ridge" />
       <div className="relative z-10 mx-auto max-w-7xl px-6 md:px-12">
@@ -2122,13 +2156,16 @@ const JourneySection: React.FC = () => {
   const marqueeRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  // 悬浮驱动：中轴左侧向左滚动，中轴右侧向右滚动；速度随离轴距离增大，松开后缓缓停下
+  // 桌面端保留悬停滚动，触屏和精简动效使用浏览器原生横向滚动。
   useEffect(() => {
     const marquee = marqueeRef.current;
     const track = trackRef.current;
     if (!marquee || !track) return;
 
-    const MAX_SPEED = 90; // px/s，边缘最快
+    const desktopMotion = window.matchMedia(
+      '(min-width: 48rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+    );
+    const MAX_SPEED = 90;
     let half = 0;
     let pos = 0;
     let dir = 0;
@@ -2136,26 +2173,23 @@ const JourneySection: React.FC = () => {
     let currentSpeed = 0;
     let raf = 0;
     let lastTs = 0;
-    let reduced = false;
 
     const apply = () => {
-      track.style.transform = `translate3d(${pos}px, 0, 0)`;
+      track.style.setProperty('--journey-offset', `${pos}px`);
     };
     const measure = () => {
-      half = track.scrollWidth / 2;
+      if (!desktopMotion.matches) return;
+      half = track.firstElementChild?.getBoundingClientRect().width ?? 0;
       pos = -half;
       apply();
     };
-    measure();
-
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reduced = media.matches;
-    const onMediaChange = () => {
-      reduced = media.matches;
-    };
-    media.addEventListener('change', onMediaChange);
 
     const onMove = (event: PointerEvent) => {
+      if (
+        !desktopMotion.matches ||
+        event.pointerType !== 'mouse' ||
+        marquee.matches(':focus-visible')
+      ) return;
       const rect = marquee.getBoundingClientRect();
       if (rect.width === 0) return;
       const dx = event.clientX - (rect.left + rect.width / 2);
@@ -2175,12 +2209,15 @@ const JourneySection: React.FC = () => {
       dir = 0;
       targetSpeed = 0;
     };
+    const onBlur = () => {
+      if (desktopMotion.matches) marquee.scrollLeft = 0;
+    };
 
     const loop = (ts: number) => {
       const dt = Math.min((ts - lastTs || 0) / 1000, 0.1);
       lastTs = ts;
       currentSpeed += (targetSpeed - currentSpeed) * 0.09;
-      if (!reduced && Math.abs(currentSpeed) > 0.05 && half > 0) {
+      if (Math.abs(currentSpeed) > 0.05 && half > 0) {
         pos += dir * currentSpeed * dt;
         if (pos < -half) pos += half;
         else if (pos > 0) pos -= half;
@@ -2189,19 +2226,36 @@ const JourneySection: React.FC = () => {
       raf = requestAnimationFrame(loop);
     };
 
+    const updateMode = () => {
+      cancelAnimationFrame(raf);
+      onLeave();
+      currentSpeed = 0;
+      lastTs = 0;
+      if (desktopMotion.matches) {
+        marquee.scrollLeft = 0;
+        measure();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+
     marquee.addEventListener('pointermove', onMove);
     marquee.addEventListener('pointerleave', onLeave);
+    marquee.addEventListener('focus', onLeave);
+    marquee.addEventListener('blur', onBlur);
     window.addEventListener('resize', measure);
-    raf = requestAnimationFrame(loop);
+    desktopMotion.addEventListener('change', updateMode);
+    updateMode();
 
     return () => {
       cancelAnimationFrame(raf);
       marquee.removeEventListener('pointermove', onMove);
       marquee.removeEventListener('pointerleave', onLeave);
+      marquee.removeEventListener('focus', onLeave);
+      marquee.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', measure);
-      media.removeEventListener('change', onMediaChange);
+      desktopMotion.removeEventListener('change', updateMode);
     };
-  }, []);
+  }, [entries.length]);
 
   if (entries.length === 0) return null;
 
@@ -2220,15 +2274,21 @@ const JourneySection: React.FC = () => {
           transition={{ duration: 0.7, ease: 'easeOut' }}
           className="mb-14 md:mb-20"
         >
-          <h2 className="title-gradient text-center font-display text-3xl font-medium tracking-[0.08em] md:text-5xl">
+          <h2 id="journey-heading" className="title-gradient text-center font-display text-3xl font-medium tracking-[0.08em] md:text-5xl">
             时间历程
           </h2>
+          {entries.length > 1 && (
+            <p className="mt-3 text-center text-xs text-muted-foreground md:hidden">左右滑动浏览年份</p>
+          )}
         </motion.div>
       </div>
 
       <div
         ref={marqueeRef}
-        className="journey-marquee relative z-10 cursor-ew-resize"
+        className="journey-marquee z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        role="region"
+        aria-labelledby="journey-heading"
+        tabIndex={0}
       >
         <div
           ref={trackRef}
@@ -2238,16 +2298,16 @@ const JourneySection: React.FC = () => {
             <div
               key={copyIndex}
               aria-hidden={copyIndex === 1}
-              className="relative flex shrink-0 px-12"
+              className={cn('relative flex shrink-0 px-6 md:px-12', copyIndex === 1 && 'journey-marquee-repeat')}
             >
-              <span className="absolute left-12 right-12 top-[76px] border-t border-dashed border-primary/35" />
+              <span className="absolute left-6 right-6 top-[76px] border-t border-dashed border-primary/35 md:left-12 md:right-12" />
               {entries.map((entry) => (
                 <article
                   key={`${copyIndex}-${entry.year}-${entry.category}-${entry.text}`}
                   className="relative min-h-[300px] w-[200px] shrink-0 border-r border-border/35 px-5 transition-[transform,background-color] duration-300 ease-out last:border-r-0 hover:z-10 hover:scale-[1.025] hover:bg-foreground/[0.025] will-change-transform"
                 >
                   <div className="mb-9 flex items-center justify-between">
-                    <span className="font-display text-3xl font-light text-primary/80 md:text-4xl">
+                    <span className="font-display text-3xl font-light text-primary/80 tnum md:text-4xl">
                       {entry.year}
                     </span>
                     <span className="font-mono text-[8px] tracking-[0.22em] text-muted-foreground/50">

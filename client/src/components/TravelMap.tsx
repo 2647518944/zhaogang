@@ -103,11 +103,11 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           className="absolute inset-0 h-full w-full"
           aria-hidden="true"
         >
-          <path d={WORLD_LAND_PATH} fill="#272b33" fillRule="evenodd" />
+          <path d={WORLD_LAND_PATH} fill="var(--border)" fillRule="evenodd" />
           <path
             d={graticulePath}
             fill="none"
-            stroke="#9fb4cc"
+            stroke="var(--muted-foreground)"
             strokeOpacity={0.05}
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
@@ -310,14 +310,14 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         }
         .world-marker-pulse {
           border-radius: 50%;
-          background: radial-gradient(circle, rgba(235,198,112,.36) 0%, rgba(210,169,74,.16) 45%, rgba(210,169,74,0) 72%);
+          background: radial-gradient(circle, color-mix(in srgb, var(--primary) 36%, transparent) 0%, color-mix(in srgb, var(--primary) 16%, transparent) 45%, transparent 72%);
           animation: world-marker-pulse 2.8s ease-out infinite;
         }
         .world-marker-dot {
           border-radius: 50%;
-          background: #f3d58b;
-          border: 2px solid rgba(255,240,190,.9);
-          box-shadow: 0 0 8px 3px rgba(224,183,91,.65), 0 0 22px 8px rgba(205,158,57,.25);
+          background: var(--gold);
+          border: 2px solid var(--primary-tint);
+          box-shadow: 0 0 8px 3px color-mix(in srgb, var(--primary) 65%, transparent), 0 0 22px 8px color-mix(in srgb, var(--primary) 25%, transparent);
           transition: transform .3s ease, box-shadow .3s ease;
         }
         .world-marker:hover .world-marker-dot,

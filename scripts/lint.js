@@ -15,7 +15,9 @@ function runCommand(command, args) {
     const child = spawn(command, args, {
       cwd,
       stdio: 'inherit',
-      shell: false,
+      // Windows 下执行 npm.cmd / npx.cmd 必须走 shell，否则 Node.js 自
+      // CVE-2024-27980 修复后会抛 spawn EINVAL。其他平台保持原行为。
+      shell: process.platform === 'win32',
     });
 
     child.on('close', (code) => resolve(code || 0));

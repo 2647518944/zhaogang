@@ -134,8 +134,9 @@ import ShutterLogo from '@client/src/components/ShutterLogo';
 import { cn } from '@client/src/lib/utils';
 import * as portfolio from '@client/src/api/portfolio';
 import {
-  useAdminChangePassword,
   useAdminLogout,
+  useAdminStatus,
+  useAdminUpdateAccount,
 } from '@client/src/hooks/useAdmin';
 import type {
   Artwork,
@@ -327,14 +328,20 @@ const StorageSettingsPanel: React.FC = () => (
   </div>
 );
 
-const PasswordSettingsPanel: React.FC = () => {
-  const mutation = useAdminChangePassword();
+const AccountSettingsPanel: React.FC = () => {
+  const { data: status } = useAdminStatus();
+  const mutation = useAdminUpdateAccount();
+  const [usernameDraft, setUsernameDraft] = useState<string | null>(null);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const currentUsername = status?.username ?? '';
+  const username = usernameDraft ?? currentUsername;
+  const usernameChanged = username.trim() !== currentUsername;
 
-  const handleSubmit = () => {
-    if (newPassword.length < 12) {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (newPassword && newPassword.length < 12) {
       toast.error('新密码至少需要 12 个字符');
       return;
     }
@@ -343,16 +350,21 @@ const PasswordSettingsPanel: React.FC = () => {
       return;
     }
     mutation.mutate(
-      { oldPassword, newPassword },
+      {
+        oldPassword,
+        username: usernameChanged ? username.trim() : undefined,
+        newPassword: newPassword || undefined,
+      },
       {
         onSuccess: () => {
-          toast.success('密码已更新');
+          toast.success('管理员账号已更新');
+          setUsernameDraft(null);
           setOldPassword('');
           setNewPassword('');
           setConfirmPassword('');
         },
         onError: (error) => {
-          toast.error(error.message || '密码更新失败');
+          toast.error(error.message || '账号更新失败');
         },
       },
     );
@@ -361,63 +373,80 @@ const PasswordSettingsPanel: React.FC = () => {
   return (
     <div className="max-w-xl space-y-5">
       <div>
-        <h2 className="font-display text-2xl">管理员密码</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          使用 Cloudflare Access 登录时可忽略此项。
-        </p>
+        <h2 className="font-display text-2xl">管理员账号</h2>
       </div>
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="admin-old-password">原密码</Label>
-          <Input
-            id="admin-old-password"
-            type="password"
-            value={oldPassword}
-            onChange={(event) => setOldPassword(event.target.value)}
-            autoComplete="current-password"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="admin-new-password">新密码</Label>
-          <Input
-            id="admin-new-password"
-            type="password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            autoComplete="new-password"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="admin-confirm-password">确认新密码</Label>
-          <Input
-            id="admin-confirm-password"
-            type="password"
-            value={confirmPassword}
-            onChange={(event) =>
-              setConfirmPassword(event.target.value)
+      {status?.authMethod === 'access' ? (
+        <Link
+          to="/admin/login?mode=password"
+          state={{ from: '/admin/settings' }}
+          className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+        >
+          使用管理员账号登录后修改
+        </Link>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="admin-account-username">用户名</Label>
+            <Input
+              id="admin-account-username"
+              value={username}
+              onChange={(event) => setUsernameDraft(event.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="admin-old-password">原密码</Label>
+            <Input
+              id="admin-old-password"
+              type="password"
+              value={oldPassword}
+              onChange={(event) => setOldPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="admin-new-password">新密码</Label>
+            <Input
+              id="admin-new-password"
+              type="password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              autoComplete="new-password"
+              placeholder="留空则保留原密码"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="admin-confirm-password">确认新密码</Label>
+            <Input
+              id="admin-confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(event) =>
+                setConfirmPassword(event.target.value)
+              }
+              autoComplete="new-password"
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={
+              mutation.isPending ||
+              !oldPassword ||
+              !username.trim() ||
+              (!usernameChanged && !newPassword)
             }
-            autoComplete="new-password"
-          />
-        </div>
-      </div>
-      <Button
-        variant="outline"
-        onClick={handleSubmit}
-        disabled={
-          mutation.isPending ||
-          !oldPassword ||
-          !newPassword ||
-          !confirmPassword
-        }
-      >
-        {mutation.isPending && (
-          <ShutterSpinner
-            size={16}
-            className="mr-2 animate-spin"
-          />
-        )}
-        更新密码
-      </Button>
+          >
+            {mutation.isPending && (
+              <ShutterSpinner size={16} className="mr-2 animate-spin" />
+            )}
+            保存账号设置
+          </Button>
+        </form>
+      )}
     </div>
   );
 };
@@ -777,7 +806,7 @@ const PortraitUploadField: React.FC<PortraitUploadFieldProps> = ({ value, onChan
         </div>
       ) : (
         <div
-          className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border bg-muted/30 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5"
+          className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-button border border-dashed border-border bg-muted/30 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5"
           onClick={() => inputRef.current?.click()}
         >
           <Upload size={24} strokeWidth={1.5} />
@@ -3343,7 +3372,7 @@ const SeriesDialog: React.FC<SeriesDialogProps> = ({
           {/* Cover upload */}
           <div
             className={cn(
-              'relative flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-6 transition-colors',
+              'relative flex cursor-pointer flex-col items-center justify-center rounded-button border-2 border-dashed p-6 transition-colors',
               isDragging
                 ? 'border-primary bg-primary/[0.06]'
                 : 'hover:border-primary/60 hover:bg-accent/30',
@@ -3646,7 +3675,7 @@ const CategoryDialog: React.FC<CategoryDialogProps> = ({
         <div className="space-y-4">
           <div
             className={cn(
-              'relative flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-6 transition-colors',
+              'relative flex cursor-pointer flex-col items-center justify-center rounded-button border-2 border-dashed p-6 transition-colors',
               isDragging
                 ? 'border-primary bg-primary/[0.06]'
                 : 'hover:border-primary/60 hover:bg-accent/30',
@@ -4689,7 +4718,7 @@ const AdminPage: React.FC = () => {
                 >
                   <Settings className="h-8 w-8" />
                   <h2>站点设置</h2>
-                  <p>联系方式、媒体存储与管理员密码</p>
+                  <p>联系方式、媒体存储与管理员账号</p>
                   <ChevronRight className="admin-card-arrow size-5" aria-hidden="true" />
                 </Link>
               </div>
@@ -5272,7 +5301,7 @@ const AdminPage: React.FC = () => {
                 <div className="admin-content-panel space-y-16">
                   <SiteSettingsPanel />
                   <StorageSettingsPanel />
-                  <PasswordSettingsPanel />
+                  <AccountSettingsPanel />
                 </div>
               </div>
               )}
@@ -5415,46 +5444,6 @@ const AdminPage: React.FC = () => {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-      <style>{`
-        .admin-page [data-slot="button"] {
-          transition: color 0.2s ease, border-color 0.2s ease;
-        }
-        .admin-page [data-slot="button"].border:not([class*="bg-"]).hover-elevate:hover::after {
-          background-color: hsl(42 75% 58% / 0.1);
-        }
-        .admin-page [data-slot="button"].border:not([class*="bg-"]):not(.border-transparent):hover {
-          border-color: hsl(42 75% 58%);
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="button"].border:not([class*="bg-"]):not(.border-transparent):hover svg {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="button"].border-transparent:hover {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="button"].border-transparent:hover svg {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="tabs-trigger"] {
-          transition: color 0.2s ease;
-        }
-        .admin-page [data-slot="tabs-trigger"]:hover {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="tabs-trigger"]:hover svg {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="tabs-trigger"][data-state="active"] {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="tabs-trigger"][data-state="active"] svg {
-          color: hsl(42 75% 58%);
-        }
-        .admin-page [data-slot="tabs-trigger"][data-state="active"] {
-          box-shadow: inset 0 -2px 0 hsl(42 75% 58%);
-          background-color: hsl(42 75% 58% / 0.06);
-        }
-      `}</style>
     </>
   );
 };

@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Download, Info } from 'lucide-rea
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
+import { useMediaSwipe } from '@client/src/hooks/useMediaSwipe';
 import { cn } from '@client/src/lib/utils';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import {
@@ -57,19 +58,15 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
     setPosition({ x: 0, y: 0 });
   }, []);
 
-  const goPrev = useCallback(() => {
+  const stepImage = useCallback((step: -1 | 1) => {
     if (index === null || images.length <= 1) return;
     setLoaded(false);
     resetZoom();
-    onIndexChange((index - 1 + images.length) % images.length);
+    onIndexChange((index + step + images.length) % images.length);
   }, [index, images.length, onIndexChange, resetZoom]);
 
-  const goNext = useCallback(() => {
-    if (index === null || images.length <= 1) return;
-    setLoaded(false);
-    resetZoom();
-    onIndexChange((index + 1) % images.length);
-  }, [index, images.length, onIndexChange, resetZoom]);
+  const swipeVideos = isVideo && images.length > 1;
+  const swipe = useMediaSwipe(swipeVideos ? stepImage : undefined);
 
   useEffect(() => {
     setLoaded(false);
@@ -112,8 +109,8 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowLeft') goPrev();
-      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') stepImage(-1);
+      if (e.key === 'ArrowRight') stepImage(1);
     };
 
     document.addEventListener('keydown', handleKeyDown);
@@ -124,7 +121,7 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [isOpen, onClose, goPrev, goNext]);
+  }, [isOpen, onClose, stepImage]);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -394,9 +391,9 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                     className="absolute left-2 top-1/2 z-30 -translate-y-1/2 text-foreground/65 hover:bg-foreground/10 hover:text-foreground md:left-4"
                     onClick={(e) => {
                       e.stopPropagation();
-                      goPrev();
+                      stepImage(-1);
                     }}
-                    aria-label="上一张"
+                    aria-label={isVideo ? '上一个视频' : '上一张'}
                   >
                     <ChevronLeft size={28} strokeWidth={1.5} />
                   </Button>
@@ -406,9 +403,9 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                     className="absolute right-2 top-1/2 z-30 -translate-y-1/2 text-foreground/65 hover:bg-foreground/10 hover:text-foreground md:right-4"
                     onClick={(e) => {
                       e.stopPropagation();
-                      goNext();
+                      stepImage(1);
                     }}
-                    aria-label="下一张"
+                    aria-label={isVideo ? '下一个视频' : '下一张'}
                   >
                     <ChevronRight size={28} strokeWidth={1.5} />
                   </Button>
@@ -420,7 +417,8 @@ const ImageLightbox: React.FC<ImageLightboxProps> = ({
                 animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                 exit={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
                 transition={{ duration: reducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="relative flex h-full w-full max-h-screen max-w-full items-center justify-center p-2 md:p-3"
+                className={cn('relative flex h-full w-full max-h-screen max-w-full items-center justify-center p-2 md:p-3', swipeVideos && 'media-swipe')}
+                {...swipe}
                 onClick={(e) => e.stopPropagation()}
                 onWheel={handleWheel}
                 onMouseMove={handleMouseMove}

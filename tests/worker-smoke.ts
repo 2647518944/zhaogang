@@ -568,6 +568,59 @@ async function main() {
   });
   assert.equal(reloginResponse.status, 200);
 
+  // Renaming the original administrator must never re-enable the bootstrap credentials.
+  const accountLogin = (username: string, password: string) => request('/api/admin/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'cf-connecting-ip': '192.0.2.20',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({ username, password }),
+  });
+  const accountCookie = reloginResponse.headers.get('set-cookie')!.split(';', 1)[0];
+  const secondLogin = await accountLogin('admin', 'smoke-test-new-password');
+  assert.equal(secondLogin.status, 200);
+  const secondCookie = secondLogin.headers.get('set-cookie')!.split(';', 1)[0];
+  const updateAccount = (body: object, cookie = accountCookie) => request('/api/admin/account', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost', cookie },
+    body: JSON.stringify(body),
+  });
+  const accountStatus = async (cookie: string) =>
+    (await jsonResponse(await request('/api/admin/status', { headers: { cookie } }))).data;
+
+  const rename = { username: '  摄影管理员  ', oldPassword: 'smoke-test-new-password' };
+  assert.equal((await updateAccount(rename, '')).status, 401);
+  assert.equal((await updateAccount({ ...rename, oldPassword: 'wrong-password' })).status, 400);
+  await db.prepare(`
+    INSERT INTO admin_users (id, username, password_hash)
+    SELECT 'other-admin', 'occupied', password_hash FROM admin_users WHERE username = 'admin'
+  `).run();
+  const duplicate = await updateAccount({ ...rename, username: 'occupied' });
+  assert.equal(duplicate.status, 409);
+  assert.equal((await jsonResponse(duplicate)).message, '该用户名已被使用');
+  assert.equal((await accountStatus(secondCookie)).isLoggedIn, true);
+  await db.prepare("DELETE FROM admin_users WHERE id = 'other-admin'").run();
+
+  const renamed = await updateAccount(rename);
+  assert.equal(renamed.status, 200);
+  assert.equal((await jsonResponse(renamed)).data.username, '摄影管理员');
+  assert.equal((await accountStatus(accountCookie)).username, '摄影管理员');
+  assert.equal((await accountStatus(secondCookie)).isLoggedIn, false);
+  assert.equal((await accountLogin('admin', 'smoke-test-password')).status, 401);
+  assert.equal((await accountLogin('摄影管理员', 'smoke-test-new-password')).status, 200);
+
+  const changedBoth = await updateAccount({
+    username: 'photo-admin',
+    oldPassword: 'smoke-test-new-password',
+    newPassword: 'smoke-test-final-password',
+  });
+  assert.equal(changedBoth.status, 200);
+  assert.equal((await accountStatus(accountCookie)).username, 'photo-admin');
+  assert.equal((await accountLogin('photo-admin', 'smoke-test-new-password')).status, 401);
+  assert.equal((await accountLogin('photo-admin', 'smoke-test-final-password')).status, 200);
+
   // 登录限流：连续 5 次失败后，第 6 次即使密码正确也应被挡在 429
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const failed = await request('/api/admin/login', {
@@ -577,7 +630,7 @@ async function main() {
         origin: 'http://localhost',
       },
       body: JSON.stringify({
-        username: 'admin',
+        username: 'photo-admin',
         password: 'wrong-password',
       }),
     });
@@ -590,8 +643,8 @@ async function main() {
       origin: 'http://localhost',
     },
     body: JSON.stringify({
-      username: 'admin',
-      password: 'smoke-test-new-password',
+      username: 'photo-admin',
+      password: 'smoke-test-final-password',
     }),
   });
   assert.equal(blocked.status, 429);

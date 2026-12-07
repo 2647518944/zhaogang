@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import * as adminApi from '@client/src/api/admin';
 import type {
   AdminLoginRequest,
-  AdminChangePasswordRequest,
+  AdminUpdateAccountRequest,
 } from '@shared/api.interface';
 
 export const useAdminStatus = () =>
@@ -28,6 +28,7 @@ export const useAdminLogin = () => {
       queryClient.setQueryData(['admin', 'status'], {
         isLoggedIn: true,
         username: data.username,
+        authMethod: 'password',
       });
     },
   });
@@ -47,14 +48,19 @@ export const useAdminLogout = () => {
   });
 };
 
-export const useAdminChangePassword = () => {
+export const useAdminUpdateAccount = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: AdminChangePasswordRequest) =>
-      adminApi.adminChangePassword(body),
+    mutationFn: (body: AdminUpdateAccountRequest) =>
+      adminApi.adminUpdateAccount(body),
     retry: false,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'status'] });
+    onSuccess: async ({ username }) => {
+      await queryClient.cancelQueries({ queryKey: ['admin', 'status'] });
+      queryClient.setQueryData(['admin', 'status'], {
+        isLoggedIn: true,
+        username,
+        authMethod: 'password',
+      });
     },
   });
 };

@@ -2,7 +2,7 @@ import { apiClient as axiosForBackend } from './http';
 import type {
   AdminLoginRequest,
   AdminLoginResponse,
-  AdminChangePasswordRequest,
+  AdminUpdateAccountRequest,
   AdminStatus,
 } from '@shared/api.interface';
 
@@ -23,9 +23,9 @@ export const adminLogin = (
 export const adminLogout = (): Promise<{ success: boolean }> =>
   axiosForBackend.post(`${API_PREFIX}/logout`).then((r) => r.data.data);
 
-export const adminChangePassword = (
-  body: AdminChangePasswordRequest,
-): Promise<{ success: boolean }> =>
+export const adminUpdateAccount = (
+  body: AdminUpdateAccountRequest,
+): Promise<{ username: string }> =>
   axiosForBackend
-    .post(`${API_PREFIX}/change-password`, body)
+    .patch(`${API_PREFIX}/account`, body)
     .then((r) => r.data.data);

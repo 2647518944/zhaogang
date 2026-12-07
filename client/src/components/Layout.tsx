@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { Menu, X, ChevronDown, Camera } from 'lucide-react';
@@ -30,6 +30,25 @@ const primaryNavItems = [
   { label: '商业合作', to: '/cooperation' },
 ] as const;
 
+const PrimaryNavLink = ({ item, className, onNavigate }: {
+  item: (typeof primaryNavItems)[number];
+  className: string;
+  onNavigate?: () => void;
+}) => (
+  <NavLink
+    to={item.to}
+    className={className}
+    onClick={(event) => {
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      onNavigate?.();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }}
+  >
+    {item.label}
+  </NavLink>
+);
+
 const Nav = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -40,50 +59,15 @@ const Nav = () => {
   const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
+  const isHome = location.pathname === '/';
   const logoBtnRef = useRef<HTMLButtonElement>(null);
 
-  const isNavActive = (to: string) =>
-    !to.startsWith('/#') &&
-    (location.pathname === to || location.pathname.startsWith(`${to}/`));
-
   useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 24);
+    const update = () => setScrolled(window.scrollY > (isHome ? 0 : 24));
     update();
     window.addEventListener('scroll', update, { passive: true });
     return () => window.removeEventListener('scroll', update);
-  }, []);
-
-  const scrollToSection = (hash: string) => {
-    const el = document.getElementById(hash);
-    if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 80;
-      window.scrollTo({ top, behavior: 'smooth' });
-    }
-  };
-
-  const handleNavClick = (to: string, highlight?: { mediaType: 'image' | 'video'; categoryName: string }) => {
-    setMobileOpen(false);
-    if (to.startsWith('/#')) {
-      const hash = to.slice(2);
-      const doScroll = () => {
-        scrollToSection(hash);
-        if (highlight) {
-          window.dispatchEvent(
-            new CustomEvent('highlight-category', { detail: highlight }),
-          );
-        }
-      };
-      if (window.location.pathname === '/') {
-        doScroll();
-      } else {
-        navigate('/');
-        setTimeout(doScroll, 100);
-      }
-      return;
-    }
-    navigate(to);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+  }, [isHome]);
 
   const handleBrandClick = () => {
     setMobileOpen(false);
@@ -95,10 +79,11 @@ const Nav = () => {
     <header
       className={cn(
         'site-header fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-out',
-        scrolled || mobileOpen ? 'nav-scrolled' : 'nav-top',
+        isHome && 'home-header motion-reduce:transition-none',
+        scrolled || (mobileOpen && !isHome) ? 'nav-scrolled' : 'nav-top',
       )}
     >
-      <nav className="site-nav mx-auto grid min-h-14 max-w-[110rem] grid-cols-[1fr_auto_1fr] items-center py-1 md:min-h-0 md:px-10 lg:px-12">
+      <nav className="site-nav mx-auto grid min-h-14 max-w-[110rem] grid-cols-[1fr_auto_1fr] items-center py-1 md:min-h-0 md:px-10 md:py-0 lg:px-12">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <button
@@ -107,35 +92,22 @@ const Nav = () => {
             className="logo-brand group flex min-h-11 shrink-0 items-center transition-transform hover:scale-[1.02] active:scale-95 md:min-h-0"
             aria-label="返回首页"
           >
-            <img
-              src={brandLogo}
-              alt="Amy Misty 摄影"
-              width={404}
-              height={133}
-              draggable={false}
-              className="brand-logo h-7 w-auto object-contain transition-opacity duration-300 group-hover:opacity-80 md:h-8"
+            <span
+              aria-hidden="true"
+              className="site-nav-logo h-7 transition-opacity duration-300 group-hover:opacity-80 md:h-8"
             />
           </button>
         </div>
 
         {/* Desktop Nav */}
         {!isMobile && (
-          <ul className="flex items-center justify-center gap-6 lg:gap-10 xl:gap-14">
+          <ul className="flex items-stretch justify-center gap-2 self-stretch lg:gap-6 xl:gap-10">
             {primaryNavItems.map((item) => (
-              <li key={item.label}>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick(item.to)}
-                  aria-current={isNavActive(item.to) ? 'page' : undefined}
-                  className={cn(
-                    'text-xs font-medium tracking-[0.16em] transition-colors hover:text-primary lg:text-sm',
-                    isNavActive(item.to)
-                      ? 'text-primary'
-                      : 'text-foreground/85',
-                  )}
-                >
-                  {item.label}
-                </button>
+              <li key={item.to} className="flex">
+                <PrimaryNavLink
+                  item={item}
+                  className="inline-flex min-h-11 items-center justify-center whitespace-nowrap px-2 text-xs font-medium tracking-[0.16em] text-foreground/85 transition-colors hover:text-primary aria-[current=page]:text-primary lg:text-sm"
+                />
               </li>
             ))}
           </ul>
@@ -164,7 +136,7 @@ const Nav = () => {
                 <DropdownMenuContent
                   align="end"
                   sideOffset={10}
-                  className="w-64 rounded-xl border-border bg-[#242424] p-3 text-foreground shadow-2xl"
+                  className="w-64 rounded-xl border-border bg-popover p-3 text-popover-foreground shadow-2xl"
                 >
                   <DropdownMenuLabel className="flex items-center gap-3 px-3 py-4">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -239,7 +211,7 @@ const Nav = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reducedMotion ? 0 : -10 }}
             transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
-            className="mobile-site-menu overflow-y-auto overscroll-contain border-t border-border bg-background/95 backdrop-blur-md"
+            className="mobile-site-menu overflow-y-auto overscroll-contain bg-background/95 backdrop-blur-md"
           >
             <ul className="grid grid-cols-2 gap-x-3 py-3">
               {primaryNavItems.map((item) => (
@@ -247,20 +219,14 @@ const Nav = () => {
                   key={item.label}
                   className={item.to.startsWith('/works/') ? '' : 'col-span-2 border-b border-border/45'}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick(item.to)}
-                    aria-current={isNavActive(item.to) ? 'page' : undefined}
+                  <PrimaryNavLink
+                    item={item}
+                    onNavigate={() => setMobileOpen(false)}
                     className={cn(
-                      'min-h-11 w-full py-3 text-left text-sm font-medium tracking-[0.12em] transition-colors hover:text-primary',
+                      'block min-h-11 w-full py-3 text-left text-sm font-medium tracking-[0.12em] text-foreground/85 transition-colors hover:text-primary aria-[current=page]:text-primary',
                       item.to.startsWith('/works/') && 'mb-2 rounded-sm border border-border bg-card px-4 hover:border-primary',
-                      isNavActive(item.to)
-                        ? 'text-primary'
-                        : 'text-foreground/85',
                     )}
-                  >
-                    {item.label}
-                  </button>
+                  />
                 </li>
               ))}
               <li className="col-span-2 pt-3">
@@ -773,12 +739,10 @@ const Footer = () => {
             <ul className="space-y-3">
               {primaryNavItems.map((item) => (
                 <li key={item.to}>
-                  <UniversalLink
-                    to={item.to}
+                  <PrimaryNavLink
+                    item={item}
                     className="text-sm tracking-[0.06em] text-foreground/55 transition-colors hover:text-primary"
-                  >
-                    {item.label}
-                  </UniversalLink>
+                  />
                 </li>
               ))}
             </ul>

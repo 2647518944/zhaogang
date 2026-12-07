@@ -23,6 +23,7 @@ function runLint() {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: process.env,
+    shell: true,
   });
   if (res.error) {
     failAndExit('lint', String(res.error.message || res.error));

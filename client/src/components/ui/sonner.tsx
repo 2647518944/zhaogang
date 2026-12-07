@@ -9,16 +9,13 @@ import {
   InfoIcon,
   XIcon,
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 
 function Toaster({ className, style, icons, ...props }: ToasterProps) {
-  const { theme = 'system' } = useTheme();
-
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme="dark"
       className={cn('toaster group', className)}
       position="top-center"
       icons={{
@@ -52,6 +49,7 @@ function Toaster({ className, style, icons, ...props }: ToasterProps) {
       }}
       style={
         {
+          fontFamily: 'var(--font-sans)',
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',

@@ -8,7 +8,7 @@ const buttonVariants = cva(
   // Base button styles with elevate system for hover/active states.
   // hover-elevate: applies subtle dark overlay on hover
   // active-elevate-2: applies stronger dark overlay when pressed
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius)] text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover-elevate active-elevate-2",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-button text-sm font-medium motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover-elevate active-elevate-2",
   {
     variants: {
       variant: {
@@ -21,12 +21,12 @@ const buttonVariants = cva(
         outline:
           // Shows the background color of whatever card / sidebar / accent background it is inside of.
           // Inherits the current text color.
-          "border [border-color:var(--button-outline)] shadow-xs active:shadow-none",
+          "border border-border hover:border-primary hover:bg-accent hover:text-accent-foreground",
         secondary:
           // Subtle filled button for secondary actions
           "bg-secondary text-secondary-foreground border border-secondary-border",
         // Add a transparent border so that when someone toggles a border on later, it doesn't shift layout/size.
-        ghost: "border border-transparent",
+        ghost: "border border-transparent hover:bg-accent hover:text-accent-foreground",
       },
       // Heights are set as "min" heights, because sometimes AI will place large amount of content
       // inside buttons. With a min-height they will look appropriate with small amounts of content,

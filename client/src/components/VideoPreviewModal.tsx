@@ -1,4 +1,6 @@
 import { useRef } from 'react';
+import { useMediaSwipe } from '@client/src/hooks/useMediaSwipe';
+import { cn } from '@client/src/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -14,15 +16,18 @@ interface VideoPreviewModalProps {
     subtitle?: string;
   } | null;
   onClose: () => void;
+  onStep?: (step: -1 | 1) => void;
 }
 
-export default function VideoPreviewModal({ video, onClose }: VideoPreviewModalProps) {
+export default function VideoPreviewModal({ video, onClose, onStep }: VideoPreviewModalProps) {
   const trigger = useRef<HTMLElement | null>(null);
+  const swipe = useMediaSwipe(onStep);
 
   return (
     <Dialog open={video !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="video-preview-dialog max-w-[92rem] gap-3 bg-background p-4 pt-14 sm:p-6 sm:pt-14"
+        className={cn('video-preview-dialog max-w-[92rem] gap-3 p-4 pt-14 sm:p-6 sm:pt-14', onStep && 'media-swipe')}
+        {...swipe}
         aria-describedby={undefined}
         onOpenAutoFocus={() => {
           trigger.current = document.activeElement instanceof HTMLElement
@@ -37,7 +42,7 @@ export default function VideoPreviewModal({ video, onClose }: VideoPreviewModalP
         {video && (
           <>
             <video
-              key={video.id}
+              key={video.src}
               src={video.src}
               poster={video.poster}
               autoPlay

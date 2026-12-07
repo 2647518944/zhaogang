@@ -606,7 +606,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                   style={isVideo ? undefined : { aspectRatio: aspect }}
                 >
                   {isVideo ? (
-                    <span className="flex h-full items-center gap-2 rounded-sm bg-muted px-3 text-left text-xs text-foreground">
+                    <span className="flex h-full items-center gap-2 rounded-[inherit] bg-muted px-3 text-left text-xs text-foreground">
                       <Film aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
                       <span className="truncate">{image.alt}</span>
                     </span>
@@ -633,7 +633,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     <motion.span
                       layoutId="filmstrip-active-frame"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="pointer-events-none absolute -inset-[3px] rounded-[5px] border-2 border-primary shadow-[0_0_14px_rgba(212,175,55,0.35)]"
+                      className={cn('pointer-events-none absolute -inset-[3px] border-2 border-primary shadow-[0_0_14px] shadow-primary/35', isVideo ? 'rounded-button' : 'rounded-[5px]')}
                     />
                   )}
                 </motion.button>

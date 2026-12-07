@@ -12,7 +12,7 @@ const DashboardPage = () => {
   };
 
   return (
-    <div className="bg-[#101010] px-5 pb-10 pt-5 md:px-10 lg:px-12">
+    <div className="bg-background px-5 pb-10 pt-5 md:px-10 lg:px-12">
       <div className="mx-auto max-w-[110rem]">
         <div className="mb-4 flex items-center gap-2 text-xs tracking-[0.08em] text-muted-foreground">
           <span>个人中心</span>
@@ -20,8 +20,8 @@ const DashboardPage = () => {
           <span className="text-foreground/80">账号管理</span>
         </div>
 
-        <div className="min-h-[calc(100vh-11rem)] overflow-hidden rounded-xl border border-white/5 bg-[#181818] p-5 md:p-8">
-          <div className="max-w-2xl rounded-xl border border-white/5 bg-white/[0.02] p-6 md:p-8">
+        <div className="min-h-[calc(100vh-11rem)] overflow-hidden rounded-xl border border-border bg-card p-5 md:p-8">
+          <div className="max-w-2xl rounded-xl border border-border bg-secondary p-6 md:p-8">
             <div className="flex items-center gap-5 border-b border-border/60 pb-6">
               <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Camera className="size-7" strokeWidth={1.4} />

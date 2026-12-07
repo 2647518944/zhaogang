@@ -184,6 +184,7 @@ export interface UpdateCategoryRequest {
 export interface AdminStatus {
   isLoggedIn: boolean;
   username?: string;
+  authMethod?: 'password' | 'access';
 }
 
 export interface AdminLoginRequest {
@@ -196,9 +197,10 @@ export interface AdminLoginResponse {
   username: string;
 }
 
-export interface AdminChangePasswordRequest {
+export interface AdminUpdateAccountRequest {
   oldPassword: string;
-  newPassword: string;
+  username?: string;
+  newPassword?: string;
 }
 
 export interface SiteSettings {

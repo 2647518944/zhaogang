@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getHomepageCopy } from '@client/src/api/portfolio';
+import { useIsMobile } from '@client/src/hooks/use-mobile';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
 import {
   buildJourneyEntries,
@@ -183,28 +184,28 @@ const JourneyEntryRow: React.FC<{
     <motion.div
       ref={rowRef}
       style={{ x, y, opacity }}
-      className="group relative grid grid-cols-[2rem_minmax(0,1fr)] items-start md:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)]"
+      className="group relative grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] md:items-start"
     >
       <span
-        className="absolute left-4 top-8 z-10 h-3 w-3 -translate-x-1/2 rotate-45 border border-primary/30 bg-background md:left-1/2"
+        className="absolute left-1/2 top-8 z-10 hidden h-3 w-3 -translate-x-1/2 rotate-45 border border-primary/30 bg-background md:block"
         aria-hidden="true"
       />
       <motion.span
-        className="absolute left-4 top-8 z-[11] h-3 w-3 -translate-x-1/2 rotate-45 border border-primary bg-primary shadow-[0_0_12px_var(--primary)] md:left-1/2"
+        className="absolute left-1/2 top-8 z-[11] hidden h-3 w-3 -translate-x-1/2 rotate-45 border border-primary bg-primary shadow-[0_0_12px_var(--primary)] md:block"
         style={{ opacity: markerOpacity, scale: markerScale }}
         aria-hidden="true"
       />
       <article
         className={cn(
-          'col-start-2 w-full origin-center border border-border/65 bg-card/35 p-5',
+          'w-full origin-center border border-border/65 bg-card/35 p-5',
           'transition-[transform,background-color,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-          'group-hover:scale-[1.035] group-hover:border-primary/55 group-hover:bg-primary/[0.035]',
+          'md:group-hover:scale-[1.035] md:group-hover:border-primary/55 md:group-hover:bg-primary/[0.035]',
           'will-change-transform md:p-6',
           isLeft ? 'md:col-start-1' : 'md:col-start-3',
         )}
       >
         <div className="flex items-start justify-between gap-5">
-          <span className="font-display text-3xl font-light text-muted-foreground transition-colors delay-75 duration-300 group-hover:text-primary md:text-4xl">
+          <span className="tnum font-display text-3xl font-light text-muted-foreground transition-colors delay-75 duration-300 group-hover:text-primary md:text-4xl">
             {entry.year}
           </span>
           <span className="border border-border/70 px-2 py-1 font-mono text-[8px] tracking-[0.24em] text-muted-foreground/65 transition-colors delay-75 duration-300 group-hover:border-primary/45 group-hover:text-primary">
@@ -222,6 +223,7 @@ const JourneyEntryRow: React.FC<{
 
 const JourneyPage: React.FC = () => {
   const reducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
   const { scrollYProgress } = useScroll();
   const smoothScrollProgress = useSpring(scrollYProgress, {
     stiffness: 90,
@@ -258,7 +260,7 @@ const JourneyPage: React.FC = () => {
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 text-center"
       >
-        <h1 className="title-gradient font-display text-3xl font-medium tracking-[0.06em] md:text-5xl">
+        <h1 id="journey-title" className="title-gradient font-display text-3xl font-medium tracking-[0.06em] md:text-5xl">
           时间历程
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-7 tracking-[0.08em] text-foreground/60">
@@ -273,20 +275,20 @@ const JourneyPage: React.FC = () => {
       ) : (
         <div className="relative z-10 mx-auto mt-14 max-w-5xl overflow-hidden md:mt-18">
           <motion.span
-            className="journey-axis absolute bottom-0 left-4 top-0 md:left-1/2 md:-translate-x-1/2"
+            className="journey-axis absolute bottom-0 left-1/2 top-0 hidden -translate-x-1/2 md:block"
             style={{
               originY: 0,
               scaleY: reducedMotion ? 1 : axisScale,
             }}
             aria-hidden="true"
           />
-          <div className="space-y-4 md:space-y-6">
+          <div role="region" aria-labelledby="journey-title" tabIndex={isMobile && entries.length > 1 ? 0 : undefined} className="mobile-swipe-rail gap-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary md:space-y-6">
             {entries.map((entry, index) => (
               <JourneyEntryRow
                 key={`${entry.year}-${entry.category}-${entry.text}`}
                 entry={entry}
                 index={index}
-                reducedMotion={Boolean(reducedMotion)}
+                reducedMotion={isMobile || Boolean(reducedMotion)}
               />
             ))}
           </div>

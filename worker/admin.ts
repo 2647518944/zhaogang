@@ -1,10 +1,10 @@
 import {
   authenticateRequest,
   assertSameOrigin,
-  changeAdminPassword,
   loginAdmin,
   logoutAdmin,
   requireAdmin,
+  updateAdminAccount,
 } from './auth';
 import {
   getArtwork,
@@ -625,6 +625,7 @@ async function adminApi(
     return ok({
       isLoggedIn: Boolean(session),
       username: session?.username,
+      authMethod: session ? (session.tokenHash ? 'password' : 'access') : undefined,
     });
   }
 
@@ -673,18 +674,17 @@ async function adminApi(
     assertSameOrigin(request);
   }
 
-  if (
-    pathname === '/api/admin/change-password' &&
-    method === 'POST'
-  ) {
+  if (pathname === '/api/admin/account' && method === 'PATCH') {
     const body = await readJson(request);
-    await changeAdminPassword(
-      request,
-      env,
-      session,
-      String(body.oldPassword ?? ''),
-      String(body.newPassword ?? ''),
-    );
+    return ok(await updateAdminAccount(env, session, body));
+  }
+
+  if (pathname === '/api/admin/change-password' && method === 'POST') {
+    const body = await readJson(request);
+    await updateAdminAccount(env, session, {
+      oldPassword: String(body.oldPassword ?? ''),
+      newPassword: String(body.newPassword ?? ''),
+    });
     return ok({ success: true });
   }
 

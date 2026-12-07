@@ -226,17 +226,17 @@ async function bootstrapUser(
     return null;
   }
 
-  const existing = await findUser(env, configuredUsername);
-  if (existing) return existing;
-
   const id = crypto.randomUUID();
   const passwordHash = await createPasswordHash(configuredPassword);
-  await env.DB.prepare(`
+  const result = await env.DB.prepare(`
     INSERT INTO admin_users (id, username, password_hash)
-    VALUES (?, ?, ?)
+    SELECT ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM admin_users)
   `)
     .bind(id, configuredUsername, passwordHash)
     .run();
+  if (result.meta.changes !== 1) return findUser(env, configuredUsername);
+
 
   return {
     id,
@@ -288,12 +288,16 @@ export async function loginAdmin(
   `)
     .bind(new Date().toISOString())
     .run();
-  await env.DB.prepare(`
+  const result = await env.DB.prepare(`
     INSERT INTO admin_sessions (token_hash, admin_id, expires_at)
-    VALUES (?, ?, ?)
+    SELECT ?, id, ? FROM admin_users
+    WHERE id = ? AND username = ? AND password_hash = ?
   `)
-    .bind(tokenHash, user.id, expiresAt)
+    .bind(tokenHash, expiresAt, user.id, user.username, user.password_hash)
     .run();
+  if (result.meta.changes !== 1) {
+    throw new HttpError(401, '用户名或密码错误');
+  }
 
   return {
     username: user.username,
@@ -317,36 +321,87 @@ export async function logoutAdmin(
   return clearedSessionCookie(new URL(request.url));
 }
 
-export async function changeAdminPassword(
-  request: Request,
+export async function updateAdminAccount(
   env: Env,
   session: AdminSession,
-  oldPassword: string,
-  newPassword: string,
-): Promise<void> {
-  if (newPassword.length < 12) {
+  changes: {
+    oldPassword?: unknown;
+    username?: unknown;
+    newPassword?: unknown;
+  },
+): Promise<{ username: string }> {
+  const { oldPassword, username, newPassword } = changes;
+  if (!session.tokenHash) {
+    throw new HttpError(403, '请使用管理员账号登录后修改账号信息');
+  }
+  if (
+    username !== undefined &&
+    (typeof username !== 'string' || !username.trim())
+  ) {
+    throw new HttpError(400, '请填写用户名');
+  }
+  if (
+    newPassword !== undefined &&
+    (typeof newPassword !== 'string' || newPassword.length < 12)
+  ) {
     throw new HttpError(400, '新密码至少需要 12 个字符');
   }
-  const user = await findUser(env, session.username);
-  if (
-    !user ||
-    !(await verifyPassword(oldPassword, user.password_hash))
-  ) {
+  if (typeof oldPassword !== 'string' || !oldPassword) {
+    throw new HttpError(400, '请填写原密码');
+  }
+  const user = await env.DB.prepare(`
+    SELECT id, username, password_hash FROM admin_users WHERE id = ?
+  `).bind(session.adminId).first<AdminUserRow>();
+  if (!user || !(await verifyPassword(oldPassword, user.password_hash))) {
     throw new HttpError(400, '原密码错误');
   }
 
-  const passwordHash = await createPasswordHash(newPassword);
-  await env.DB.batch([
-    env.DB.prepare(`
-      UPDATE admin_users
-      SET password_hash = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).bind(passwordHash, user.id),
-    env.DB.prepare(`
-      DELETE FROM admin_sessions
-      WHERE admin_id = ? AND token_hash <> ?
-    `).bind(user.id, session.tokenHash),
-  ]);
+  const nextUsername = typeof username === 'string' ? username.trim() : user.username;
+  if (nextUsername === user.username && newPassword === undefined) {
+    throw new HttpError(400, '请填写要修改的用户名或密码');
+  }
+
+  // A fresh hash ties session revocation to this update, including when only the username changes.
+  const passwordHash = await createPasswordHash(
+    typeof newPassword === 'string' ? newPassword : oldPassword,
+  );
+  try {
+    const [updated] = await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE admin_users
+        SET username = ?, password_hash = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND password_hash = ?
+          AND EXISTS (
+            SELECT 1 FROM admin_sessions
+            WHERE admin_id = admin_users.id AND token_hash = ? AND expires_at > ?
+          )
+      `).bind(
+        nextUsername,
+        passwordHash,
+        user.id,
+        user.password_hash,
+        session.tokenHash,
+        new Date().toISOString(),
+      ),
+      env.DB.prepare(`
+        DELETE FROM admin_sessions
+        WHERE admin_id = ? AND token_hash <> ?
+          AND EXISTS (SELECT 1 FROM admin_users WHERE id = ? AND password_hash = ?)
+      `).bind(user.id, session.tokenHash, user.id, passwordHash),
+    ]);
+    if (updated.meta.changes !== 1) {
+      throw new HttpError(409, '账号信息或登录状态已变化，请刷新页面后重试');
+    }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /UNIQUE constraint failed: admin_users\.username/i.test(error.message)
+    ) {
+      throw new HttpError(409, '该用户名已被使用');
+    }
+    throw error;
+  }
+  return { username: nextUsername };
 }
 
 export function assertSameOrigin(request: Request): void {
