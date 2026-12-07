@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Camera, Compass, Film, Mountain, X } from 'lucide-react';
+import { Camera, Compass, Film, Minus, Mountain, Plus, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getArtworks, getLocationMarkers } from '@client/src/api/portfolio';
@@ -18,6 +18,10 @@ interface Props {
   className?: string;
 }
 
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4;
+const ZOOM_STEP = 0.8;
+
 const TravelMap: React.FC<Props> = ({ className }) => {
   const { data: markers = [] } = useQuery({
     queryKey: ['location-markers'],
@@ -31,6 +35,189 @@ const TravelMap: React.FC<Props> = ({ className }) => {
   const [panelLoading, setPanelLoading] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  /* ---------- 地图缩放 / 平移 ---------- */
+  const mapRef = useRef<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [mapSize, setMapSize] = useState({ w: 0, h: 0 });
+  const [panning, setPanning] = useState(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const clampOffset = (next: { x: number; y: number }, z: number) => {
+    const el = mapRef.current;
+    if (!el) return next;
+    const maxX = (el.clientWidth * (z - 1)) / 2;
+    const maxY = (el.clientHeight * (z - 1)) / 2;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, next.x)),
+      y: Math.max(-maxY, Math.min(maxY, next.y)),
+    };
+  };
+
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!el) return;
+    const sync = () => setMapSize({ w: el.clientWidth, h: el.clientHeight });
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // 坐标点布局：同一像素附近（现实里相距几公里）的点在放大后会互相压住，
+  // 这里在放大状态下把它们沿小圆环扇开，并保留一条引线指回真实位置。
+  const markerLayout = useMemo(() => {
+    const { w, h } = mapSize;
+    const pts = markers.map((marker) => {
+      const [x, y] = projectWorld(marker.longitude, marker.latitude);
+      return {
+        marker,
+        x: (x / WORLD_W) * (w || 1),
+        y: (y / WORLD_H) * (h || 1),
+        dx: 0,
+        dy: 0,
+        angle: 0,
+        dist: 0,
+        spread: false,
+      };
+    });
+    if (!w || !h || zoom <= MIN_ZOOM || pts.length < 2) return pts;
+
+    const threshold = 14 / zoom; // 屏幕上小于 14px 视为压在了一起
+    const grouped = new Array(pts.length).fill(false);
+    for (let i = 0; i < pts.length; i += 1) {
+      if (grouped[i]) continue;
+      const group = [i];
+      grouped[i] = true;
+      for (let j = i + 1; j < pts.length; j += 1) {
+        if (grouped[j]) continue;
+        if (Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) < threshold) {
+          group.push(j);
+          grouped[j] = true;
+        }
+      }
+      if (group.length < 2) continue;
+      const radius = 16 / zoom; // 扇开后屏幕上的间距约为 16px
+      group.forEach((idx, k) => {
+        const angle = -Math.PI / 2 + (k * 2 * Math.PI) / group.length;
+        pts[idx].dx = Math.cos(angle) * radius;
+        pts[idx].dy = Math.sin(angle) * radius;
+        pts[idx].angle = (angle * 180) / Math.PI;
+        pts[idx].dist = radius;
+        pts[idx].spread = true;
+      });
+    }
+    return pts;
+  }, [markers, mapSize, zoom]);
+
+  // 以 focus（相对地图左上角）为锚点缩放，锚点下的经纬度保持不动。
+  const applyZoom = (next: number, focus?: { x: number; y: number }) => {
+    const z0 = zoom;
+    const z1 = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+    if (Math.abs(z1 - z0) < 0.001) return;
+
+    if (z1 === MIN_ZOOM) {
+      setZoom(MIN_ZOOM);
+      setOffset({ x: 0, y: 0 });
+      return;
+    }
+
+    const el = mapRef.current;
+    const cx = el ? el.clientWidth / 2 : 0;
+    const cy = el ? el.clientHeight / 2 : 0;
+
+    // 未指定锚点时，以所有坐标点的质心为锚：放大后光点仍在视野内。
+    let anchor = focus;
+    if (!anchor && el && markers.length > 0) {
+      let sx = 0;
+      let sy = 0;
+      for (const m of markers) {
+        const [mx, my] = projectWorld(m.longitude, m.latitude);
+        sx += (mx / WORLD_W) * el.clientWidth;
+        sy += (my / WORLD_H) * el.clientHeight;
+      }
+      anchor = { x: sx / markers.length, y: sy / markers.length };
+    }
+
+    const px = anchor ? anchor.x - cx : 0;
+    const py = anchor ? anchor.y - cy : 0;
+    const f = z1 / z0;
+    setZoom(z1);
+    setOffset(
+      clampOffset(
+        { x: px - f * (px - offset.x), y: py - f * (py - offset.y) },
+        z1,
+      ),
+    );
+  };
+
+  // 滚轮缩放：以鼠标所在位置为锚点。已在边界（例如最小缩放还继续缩小）时
+  // 不拦截滚轮，让页面照常滚动。
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
+      const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
+      if (Math.abs(next - zoom) < 0.001) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      applyZoom(next, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoom, offset, markers]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // 不在这里做 pointer capture：一旦捕获，坐标点的 click 会被吞掉。
+    if (zoom <= MIN_ZOOM || e.button !== 0) return;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseX: offset.x,
+      baseY: offset.y,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < 4) return;
+      d.moved = true;
+      setPanning(true);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    setOffset(clampOffset({ x: d.baseX + dx, y: d.baseY + dy }, zoom));
+  };
+
+  const handlePointerEnd = () => {
+    if (dragRef.current?.moved) suppressClickRef.current = true;
+    dragRef.current = null;
+    setPanning(false);
+  };
+
+  // 拖动结束的那一下不要顺带触发坐标点点击
+  const handleClickCapture = (e: React.MouseEvent) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
 
   // 半透明经纬网：经线/纬线每 10° 的细密底纹，用同一投影采样成平滑曲线。
   const graticulePath = useMemo(() => {
@@ -88,7 +275,10 @@ const TravelMap: React.FC<Props> = ({ className }) => {
       {/* 静态完整世界地图（Natural Earth 椭圆投影）：宽幅、含南北极每个角落，
           左右边缘渐隐融入页面；固定不可拖拽，坐标点按经纬度精确标注。 */}
       <div
-        className="relative mx-auto w-full max-w-[80rem]"
+        ref={mapRef}
+        className={`relative mx-auto w-full max-w-[80rem] overflow-hidden ${
+          panning ? 'cursor-grabbing' : zoom > MIN_ZOOM ? 'cursor-grab' : ''
+        }`}
         style={{
           aspectRatio: `${WORLD_W} / ${WORLD_H}`,
           maskImage:
@@ -96,56 +286,130 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           WebkitMaskImage:
             'linear-gradient(to right, transparent, black 4%, black 96%, transparent)',
         }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onClickCapture={handleClickCapture}
+        onDoubleClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          applyZoom(
+            zoom > MIN_ZOOM ? MIN_ZOOM : 2.4,
+            { x: e.clientX - rect.left, y: e.clientY - rect.top },
+          );
+        }}
       >
-        <svg
-          viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
-          preserveAspectRatio="xMidYMid meet"
-          className="absolute inset-0 h-full w-full"
-          aria-hidden="true"
+        <div
+          className="absolute inset-0 origin-center"
+          style={{
+            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`,
+            transition: panning
+              ? 'none'
+              : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+            willChange: 'transform',
+          }}
         >
-          <path d={WORLD_LAND_PATH} fill="var(--border)" fillRule="evenodd" />
-          <path
-            d={graticulePath}
-            fill="none"
-            stroke="var(--muted-foreground)"
-            strokeOpacity={0.05}
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+          <svg
+            viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
+            preserveAspectRatio="xMidYMid meet"
+            className="absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          >
+            <path d={WORLD_LAND_PATH} fill="var(--border)" fillRule="evenodd" />
+            <path
+              d={graticulePath}
+              fill="none"
+              stroke="var(--muted-foreground)"
+              strokeOpacity={0.05}
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
 
-        {/* 金色坐标点：位置用百分比，随容器等比缩放始终对齐陆地 */}
-        <div className="absolute inset-0">
-          {markers.map((marker) => {
-            const [x, y] = projectWorld(marker.longitude, marker.latitude);
-            const markerScale = Math.min(
-              2.2,
-              0.8 + Math.sqrt(Math.max(1, marker.artworkCount)) * 0.3,
-            );
-            return (
-              <button
-                key={marker.name}
-                type="button"
-                onClick={() => handleMarkerClick(marker)}
-                className="world-marker absolute -translate-x-1/2 -translate-y-1/2"
-                style={{
-                  left: `${(x / WORLD_W) * 100}%`,
-                  top: `${(y / WORLD_H) * 100}%`,
-                  width: 18,
-                  height: 18,
-                }}
-                aria-label={`${marker.name}，${marker.artworkCount} 幅作品`}
-              >
-                <span
-                  className="absolute inset-0"
-                  style={{ transform: `scale(${markerScale})`, transformOrigin: 'center' }}
+          {/* 金色坐标点：位置用百分比，随容器等比缩放始终对齐陆地 */}
+          <div className="absolute inset-0">
+            {markerLayout.map(({ marker, x, y, dx, dy, angle, dist, spread }) => {
+              const markerScale = Math.min(
+                2.2,
+                0.8 + Math.sqrt(Math.max(1, marker.artworkCount)) * 0.3,
+              );
+              return (
+                <button
+                  key={marker.name}
+                  type="button"
+                  onClick={() => handleMarkerClick(marker)}
+                  className="world-marker absolute"
+                  style={{
+                    left: mapSize.w ? `${(x / mapSize.w) * 100}%` : '50%',
+                    top: mapSize.h ? `${(y / mapSize.h) * 100}%` : '50%',
+                    width: 18,
+                    height: 18,
+                    translate: `calc(-50% + ${dx}px) calc(-50% + ${dy}px)`,
+                  }}
+                  aria-label={`${marker.name}，${marker.artworkCount} 幅作品`}
                 >
-                  <span className="world-marker-pulse absolute" style={{ inset: -11 }} />
-                  <span className="world-marker-dot absolute" style={{ inset: 4 }} />
-                </span>
-              </button>
-            );
-          })}
+                  {spread && (
+                    <span
+                      aria-hidden="true"
+                      className="world-marker-leader"
+                      style={{
+                        width: `${dist}px`,
+                        height: `${1 / zoom}px`,
+                        transform: `rotate(${angle}deg)`,
+                      }}
+                    />
+                  )}
+                  {/* 反向缩放：地图放大后光点保持恒定大小，位置仍然精确 */}
+                  <span
+                    className="absolute inset-0"
+                    style={{
+                      transform: `scale(${markerScale / zoom})`,
+                      transformOrigin: 'center',
+                    }}
+                  >
+                    <span className="world-marker-pulse absolute" style={{ inset: -11 }} />
+                    <span className="world-marker-dot absolute" style={{ inset: 4 }} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 缩放控制 */}
+        <div
+          className="absolute bottom-3 left-3 z-30 flex items-center gap-1.5"
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-label="缩小地图"
+            disabled={zoom <= MIN_ZOOM}
+            onClick={() => applyZoom(zoom - ZOOM_STEP)}
+            className="flex h-7 w-7 items-center justify-center rounded-sm border border-[color:var(--border)] bg-[color:var(--bg)]/80 text-[color:var(--text)] opacity-60 backdrop-blur-sm transition hover:border-primary/40 hover:text-primary hover:opacity-100 disabled:cursor-default disabled:opacity-25"
+          >
+            <Minus size={13} strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            aria-label="放大地图"
+            disabled={zoom >= MAX_ZOOM}
+            onClick={() => applyZoom(zoom + ZOOM_STEP)}
+            className="flex h-7 w-7 items-center justify-center rounded-sm border border-[color:var(--border)] bg-[color:var(--bg)]/80 text-[color:var(--text)] opacity-60 backdrop-blur-sm transition hover:border-primary/40 hover:text-primary hover:opacity-100 disabled:cursor-default disabled:opacity-25"
+          >
+            <Plus size={13} strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            aria-label="重置地图缩放"
+            onClick={() => applyZoom(MIN_ZOOM)}
+            className={`flex h-7 items-center justify-center rounded-sm border border-[color:var(--border)] bg-[color:var(--bg)]/80 px-2 text-[10px] text-[color:var(--text)] backdrop-blur-sm transition hover:border-primary/40 hover:text-primary ${
+              zoom > MIN_ZOOM ? 'opacity-60 hover:opacity-100' : 'pointer-events-none opacity-0'
+            }`}
+          >
+            重置
+          </button>
         </div>
 
         <AnimatePresence>
@@ -313,6 +577,14 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           border-radius: 50%;
           background: radial-gradient(circle, color-mix(in srgb, var(--primary) 36%, transparent) 0%, color-mix(in srgb, var(--primary) 16%, transparent) 45%, transparent 72%);
           animation: world-marker-pulse 2.8s ease-out infinite;
+        }
+        .world-marker-leader {
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          transform-origin: 0 50%;
+          background: color-mix(in srgb, var(--gold) 45%, transparent);
+          pointer-events: none;
         }
         .world-marker-dot {
           border-radius: 50%;
