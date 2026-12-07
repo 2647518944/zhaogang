@@ -2306,7 +2306,7 @@ const JourneySection: React.FC = () => {
                   key={`${copyIndex}-${entry.year}-${entry.category}-${entry.text}`}
                   className="relative min-h-[300px] w-[200px] shrink-0 border-r border-border/35 px-5 transition-[transform,background-color] duration-300 ease-out last:border-r-0 hover:z-10 hover:scale-[1.025] hover:bg-foreground/[0.025] will-change-transform"
                 >
-                  <div className="mb-9 flex items-center justify-between">
+                  <div className="mb-14 flex items-center justify-between">
                     <span className="font-display text-3xl font-light text-primary/80 tnum md:text-4xl">
                       {entry.year}
                     </span>
