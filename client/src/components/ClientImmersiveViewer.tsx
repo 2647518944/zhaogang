@@ -425,6 +425,13 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
 
           {/* 主图区 */}
           <div className="relative min-h-0 flex-1">
+            {!isVideo && (
+              <div
+                className="pointer-events-none absolute inset-[-6rem] scale-110 bg-cover bg-center opacity-75 blur-[48px] saturate-[0.6] brightness-110"
+                style={{ backgroundImage: `url("${currentImage.src}")` }}
+                aria-hidden="true"
+              />
+            )}
             <div className="pointer-events-none absolute inset-0 bg-black/10" />
 
             {images.length > 1 && (
