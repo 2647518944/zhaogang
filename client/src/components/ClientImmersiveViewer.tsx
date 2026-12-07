@@ -410,7 +410,6 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                   onClick={action.onClick}
                   disabled={action.label === '下载中'}
                   aria-label={action.label}
-                  title={action.label}
                   className={cn(
                     'flex h-9 w-12 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 md:h-10 md:w-14',
                     action.active
@@ -515,6 +514,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     key={mediaKey}
                     src={currentImage.src}
                     alt={currentImage.alt}
+                    title=""
                     onLoad={() => setLoaded(true)}
                     onError={() => setLoadFailed(true)}
                     draggable={false}
@@ -614,6 +614,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     <img
                     src={image.src}
                     alt={image.alt}
+                    title=""
                     loading="lazy"
                     onLoad={(event) => {
                       const { naturalWidth, naturalHeight } = event.currentTarget;

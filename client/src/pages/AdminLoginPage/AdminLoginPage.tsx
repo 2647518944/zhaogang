@@ -1,9 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Lock, Loader2, ShieldCheck, UserRound } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Loader2,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 
 import { Button } from '@client/src/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { useAdminLogin, useAdminStatus } from '@client/src/hooks/useAdmin';
@@ -11,6 +29,69 @@ import { useIsMobile } from '@client/src/hooks/use-mobile';
 
 const fieldIconClassName =
   'pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground';
+
+const resetSteps = [
+  '在服务器上进入网站所在的项目目录。',
+  '运行 pnpm run admin:reset，按提示输入两遍新密码（至少 12 个字符）。',
+  '重置成功后，该账号所有已登录的后台会话会立即退出，用新密码重新登录即可。',
+];
+
+const ResetPasswordHelp: React.FC = () => (
+  <Dialog>
+    <DialogTrigger asChild>
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-auto px-2 py-1 text-sm font-normal text-muted-foreground hover:text-primary"
+      >
+        忘记密码？
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="max-w-lg rounded-2xl">
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+          <KeyRound aria-hidden="true" className="size-4 text-primary" />
+          找回登录密码
+        </DialogTitle>
+        <DialogDescription className="text-sm leading-relaxed">
+          后台仅有一个管理员账号，未绑定邮箱或手机号，因此无法自助发放重置链接。
+          请由站点管理员在服务器上执行下面的步骤重置密码。
+        </DialogDescription>
+      </DialogHeader>
+
+      <ol className="space-y-3">
+        {resetSteps.map((step, index) => (
+          <li key={step} className="flex gap-3 text-sm leading-relaxed text-foreground">
+            <span className="tnum mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] text-muted-foreground">
+              {index + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="rounded-xl border border-border bg-muted/30 p-3">
+        <p className="text-xs text-muted-foreground">示例（数据库路径按实际部署填写）</p>
+        <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-foreground">
+          {`cd /srv/photoblock/app
+DB_PATH=/srv/photoblock/shared/photoblock.sqlite pnpm run admin:reset`}
+        </pre>
+      </div>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        如果你不是站点管理员，请联系摄影师本人协助重置；重置完成后无需重启服务。
+      </p>
+
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="secondary" className="h-10 w-full sm:w-auto">
+            我知道了
+          </Button>
+        </DialogClose>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+);
 
 const getErrMsg = (err: unknown): string => {
   if (err instanceof Error && err.message) return err.message;
@@ -72,7 +153,7 @@ const AdminLoginPage: React.FC = () => {
 
   return (
     <div className="admin-login-screen flex min-h-dvh items-center justify-center bg-background">
-      <div className="w-full max-w-md rounded-sm border border-border bg-card p-5 sm:p-10">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 sm:p-10">
         <div className="flex flex-col items-center text-center">
           <div className="w-14 h-14 rounded-full border border-border flex items-center justify-center mb-5">
             <ShieldCheck className="h-6 w-6 text-primary" />
@@ -142,6 +223,10 @@ const AdminLoginPage: React.FC = () => {
             登录
           </Button>
         </form>
+
+        <div className="mt-4 flex justify-center">
+          <ResetPasswordHelp />
+        </div>
       </div>
     </div>
   );

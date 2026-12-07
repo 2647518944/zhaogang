@@ -59,6 +59,28 @@ Cloudflare Workers、D1 和阿里云 OSS。
 `ADMIN_BOOTSTRAP_USERNAME` 和 `ADMIN_BOOTSTRAP_PASSWORD`。
 第一次成功登录后会创建 PBKDF2 密码哈希，之后不再依赖初始密码。
 
+## 找回后台密码
+
+后台只有一个管理员账号，未绑定邮箱或手机号，所以不提供「忘记密码」自助重置链接。
+登录页的「忘记密码？」只说明操作步骤，真正的重置在服务器上执行：
+
+```powershell
+# 在项目目录执行，DB_PATH 与服务使用的数据库一致（默认 /srv/photoblock/shared/photoblock.sqlite）
+$env:DB_PATH = '/srv/photoblock/shared/photoblock.sqlite'
+pnpm run admin:reset
+```
+
+Linux 上也可以一行执行：
+
+```bash
+DB_PATH=/srv/photoblock/shared/photoblock.sqlite pnpm run admin:reset
+```
+
+脚本会提示输入两遍新密码（至少 12 个字符，输入时不回显），也可以用
+`--password` 参数或 `ADMIN_NEW_PASSWORD` 环境变量免交互传入。
+存在多个管理员账号时用 `--username` 指定目标账号。
+重置会同时删除该账号的全部后台会话，旧密码和旧的登录状态立即失效，改完不需要重启服务。
+
 ## Cloudflare 生产部署
 
 `mkrro.com` 使用 Cloudflare Workers。Worker 的 `DB` 绑定连接 D1 数据库 `photoblock`。

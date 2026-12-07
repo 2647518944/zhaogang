@@ -129,7 +129,7 @@ const ClientJustifiedGrid: React.FC<ClientJustifiedGridProps> = ({
                   layout
                   onClick={() => onSelect(item.index)}
                   aria-label={`沉浸式观看：${image.alt}`}
-                  className="group relative shrink-0 overflow-hidden rounded-sm border border-border bg-card hover:z-20 hover:border-primary group-hover/grid:opacity-45 hover:!opacity-100 focus-visible:z-20 focus-visible:!opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition! motion-safe:duration-300! motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none! motion-reduce:duration-0!"
+                  className="hover-frame-off group relative shrink-0 overflow-hidden rounded-sm border border-border bg-card hover:z-20 group-hover/grid:opacity-45 hover:!opacity-100 focus-visible:z-20 focus-visible:!opacity-100 motion-safe:transition! motion-safe:duration-300! motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none! motion-reduce:duration-0!"
                   style={{
                     width: row.height * item.aspect,
                     height: row.height,
@@ -152,7 +152,7 @@ const ClientJustifiedGrid: React.FC<ClientJustifiedGridProps> = ({
                   />
                   <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/5 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100" />
 
-                  {/* 参考图的对角金色 UI 线条 */}
+                  {/* 对角金色 UI 线条：鼠标悬浮与键盘聚焦时的唯一提示，不再叠加整圈外框与底部横线 */}
                   <span className="pointer-events-none absolute left-3 top-3 size-7 border-l-2 border-t-2 border-primary opacity-0 transition-all duration-300 group-hover:left-2 group-hover:top-2 group-hover:opacity-100 group-focus-visible:opacity-100" />
                   <span className="pointer-events-none absolute bottom-3 right-3 size-7 border-b-2 border-r-2 border-primary opacity-0 transition-all duration-300 group-hover:bottom-2 group-hover:right-2 group-hover:opacity-100 group-focus-visible:opacity-100" />
 
@@ -164,7 +164,6 @@ const ClientJustifiedGrid: React.FC<ClientJustifiedGridProps> = ({
                       {exif || image.caption || image.alt}
                     </span>
                   </span>
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
                 </motion.button>
               );
             })}

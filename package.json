@@ -12,6 +12,7 @@
     "dev:client": "vite --config vite.config.mts",
     "dev:worker": "wrangler dev",
     "dev:aliyun": "pnpm run build:aliyun && node dist/aliyun/server.mjs",
+    "admin:reset": "node scripts/reset-admin-password.mjs",
     "gen:openapi": "echo 'UNSUPPORTED, SKIP'",
     "build": "pnpm run build:aliyun",
     "build:client": "vite build --config vite.config.mts",

@@ -25,7 +25,7 @@ function VideoCard({
       type="button"
       onClick={onSelect}
       aria-label={`播放视频：${video.alt}`}
-      className="group overflow-hidden rounded-sm border border-border bg-card text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition! motion-safe:duration-300! motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none! motion-reduce:duration-0!"
+      className="hover-frame-off group overflow-hidden rounded-sm border border-border bg-card text-left motion-safe:transition! motion-safe:duration-300! motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none! motion-reduce:duration-0!"
     >
       <span ref={previewRef} className="relative block aspect-video overflow-hidden bg-muted">
         {loadPreview && (
@@ -43,14 +43,18 @@ function VideoCard({
             <Play className="size-5" strokeWidth={1.5} />
           </span>
         </span>
+
+        {/* 对角金色 UI 线条：与图片作品一致，鼠标悬浮与键盘聚焦时的唯一提示边框 */}
+        <span className="pointer-events-none absolute left-3 top-3 size-7 border-l-2 border-t-2 border-primary opacity-0 transition-all duration-300 group-hover:left-2 group-hover:top-2 group-hover:opacity-100 group-focus-visible:opacity-100" />
+        <span className="pointer-events-none absolute bottom-3 right-3 size-7 border-b-2 border-r-2 border-primary opacity-0 transition-all duration-300 group-hover:bottom-2 group-hover:right-2 group-hover:opacity-100 group-focus-visible:opacity-100" />
+
         {duration && (
-          <span className="tnum absolute bottom-2 right-2 rounded-sm bg-background/80 px-2 py-1 text-xs text-foreground">
+          <span className="tnum absolute bottom-2 right-2 rounded-sm bg-background/80 px-2 py-1 text-xs text-foreground transition-all duration-300 group-hover:bottom-10 group-hover:right-10 group-focus-visible:bottom-10 group-focus-visible:right-10 motion-reduce:transition-none motion-reduce:duration-0!">
             {duration}
           </span>
         )}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
       </span>
-      <span className="block truncate px-4 py-3 text-sm text-foreground" title={video.alt}>
+      <span className="block truncate px-4 py-3 text-sm text-foreground">
         {video.alt}
       </span>
     </button>

@@ -1232,6 +1232,15 @@ body::before {
   rotate: -3deg;
 }
 
+/* ===== 后台圆角 =====
+   管理后台与登录页采用圆角设计：圆角类均由 --radius 推算，
+   这里得到 小元素 12 / 输入框·列表 14 / 弹窗 16 / 大面板 20。
+   仅限定在后台根节点上，前台保持 2px 的直角风格。 */
+body.admin-theme,
+.admin-login-screen {
+  --radius: 12px;
+}
+
 body.admin-theme .admin-page {
   min-height: 100vh;
   background: var(--background);
@@ -1289,7 +1298,7 @@ body.admin-theme .admin-landing-card {
   padding: 2rem;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--control-radius);
+  border-radius: var(--radius-xl);
   background: var(--card);
   color: var(--foreground);
   transition:
@@ -1434,7 +1443,7 @@ body.admin-theme .admin-upload-zone {
   margin: 0 auto 1.5rem;
   padding: clamp(1.5rem, 3.5vw, 2.5rem) 1.5rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   background: var(--card);
   text-align: center;
 }
@@ -1489,7 +1498,7 @@ body.admin-theme .admin-content-panel {
   margin-inline: auto;
   padding: clamp(1.5rem, 4vw, 3.5rem);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   background: var(--card);
 }
 
@@ -1892,10 +1901,11 @@ button {
 
 /* ===== 全局按键悬停：统一土豪金高亮 =====
    悬浮时文字/图标与描边变金、底色泛金光；未悬浮保持原样。
-   排除金色实底按钮（bg-primary*）、禁用态与品牌 Logo，避免金底金字。 */
+   排除金色实底按钮（bg-primary*）、禁用态与品牌 Logo，避免金底金字。
+   作品卡片加 .hover-frame-off 退出：它们只用对角线角标提示，不出现整圈金边。 */
 @media (hover: hover) {
-  button:not(:disabled):not(.logo-brand):not([class^='bg-primary']):not([class*=' bg-primary']):hover,
-  [role='button']:not([aria-disabled='true']):not(.logo-brand):not([class^='bg-primary']):not([class*=' bg-primary']):hover {
+  button:not(:disabled):not(.logo-brand):not(.hover-frame-off):not([class^='bg-primary']):not([class*=' bg-primary']):hover,
+  [role='button']:not([aria-disabled='true']):not(.logo-brand):not(.hover-frame-off):not([class^='bg-primary']):not([class*=' bg-primary']):hover {
     color: var(--primary);
     border-color: var(--primary);
     background-color: color-mix(in srgb, var(--primary) 12%, transparent);
