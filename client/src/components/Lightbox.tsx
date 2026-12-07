@@ -14,6 +14,8 @@ export interface LightboxProps {
   open: boolean;
   onClose: () => void;
   onIndexChange: (index: number) => void;
+  /** 小屏预览：作品按较小尺寸居中显示，关闭按钮贴在作品右上角。 */
+  compact?: boolean;
 }
 
 const Lightbox: React.FC<LightboxProps> = ({
@@ -22,6 +24,7 @@ const Lightbox: React.FC<LightboxProps> = ({
   open,
   onClose,
   onIndexChange,
+  compact = false,
 }) => {
   const [imgLoaded, setImgLoaded] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -134,11 +137,61 @@ const Lightbox: React.FC<LightboxProps> = ({
     }
   };
 
+  const mediaMaxH = compact ? '62vh' : '85vh';
+
+  const downloadButton = (
+    <button
+      type="button"
+      aria-label={downloading ? '下载中' : '下载原图'}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleDownload();
+      }}
+      disabled={downloading}
+      className={
+        compact
+          ? 'flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white/70 backdrop-blur-sm transition-colors hover:text-white disabled:opacity-50'
+          : 'flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50 md:h-12 md:w-12'
+      }
+    >
+      {downloading ? (
+        <ShutterSpinner size={compact ? 16 : 22} className="animate-spin text-primary-tint" />
+      ) : (
+        <Download size={compact ? 15 : 22} strokeWidth={1.5} />
+      )}
+    </button>
+  );
+
+  const closeButton = (
+    <button
+      type="button"
+      aria-label="关闭"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+      className={
+        compact
+          ? 'flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white/80 backdrop-blur-sm transition-colors hover:text-white'
+          : 'flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white md:h-12 md:w-12'
+      }
+    >
+      <X size={compact ? 16 : 24} strokeWidth={1.5} />
+    </button>
+  );
+
+  const arrowClass = compact
+    ? 'absolute top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white/80 backdrop-blur-sm transition-colors hover:text-white'
+    : 'absolute top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full text-white/70 transition-all hover:bg-white/10 hover:text-white md:h-14 md:w-14';
+
   return (
     <AnimatePresence>
       {open && (
         <motion.div
-          className="lightbox-backdrop fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/85 backdrop-blur-sm"
+          className={cn(
+            'lightbox-backdrop fixed inset-0 z-[100] flex flex-col items-center justify-center backdrop-blur-sm',
+            compact ? 'bg-black/95' : 'bg-black/85',
+          )}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -148,87 +201,102 @@ const Lightbox: React.FC<LightboxProps> = ({
           aria-modal="true"
           aria-label="图片浏览"
         >
-          {/* Top right controls */}
-          <div className="absolute right-4 top-4 z-30 flex items-center gap-2 md:right-6 md:top-6">
-            <button
-              type="button"
-              aria-label={downloading ? '下载中' : '下载原图'}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDownload();
-              }}
-              disabled={downloading}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50 md:h-12 md:w-12"
-            >
-              {downloading ? (
-                <ShutterSpinner size={22} className="animate-spin text-primary-tint" />
-              ) : (
-                <Download size={22} strokeWidth={1.5} />
-              )}
-            </button>
-            <button
-              type="button"
-              aria-label="关闭"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClose();
-              }}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white md:h-12 md:w-12"
-            >
-              <X size={24} strokeWidth={1.5} />
-            </button>
-          </div>
+          {/* 大图模式：关闭/下载固定在视口右上角 */}
+          {!compact && (
+            <div className="absolute right-4 top-4 z-30 flex items-center gap-2 md:right-6 md:top-6">
+              {downloadButton}
+              {closeButton}
+            </div>
+          )}
 
           {/* Prev button */}
-          {hasPrev && (
-            <button
-              type="button"
-              aria-label="上一张"
-              onClick={(e) => {
-                e.stopPropagation();
-                goPrev();
-              }}
-              className="absolute left-4 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full text-white/70 transition-all hover:bg-white/10 hover:text-white md:left-8 md:h-14 md:w-14"
-            >
+          {hasPrev && !compact && (
+            <button type="button" aria-label="上一张" onClick={(e) => { e.stopPropagation(); goPrev(); }}
+              className={`${arrowClass} left-4 md:left-8`}>
               <ChevronLeft size={28} strokeWidth={1.5} />
             </button>
           )}
 
           {/* Next button */}
-          {hasNext && (
-            <button
-              type="button"
-              aria-label="下一张"
-              onClick={(e) => {
-                e.stopPropagation();
-                goNext();
-              }}
-              className="absolute right-4 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full text-white/70 transition-all hover:bg-white/10 hover:text-white md:right-8 md:h-14 md:w-14"
-            >
+          {hasNext && !compact && (
+            <button type="button" aria-label="下一张" onClick={(e) => { e.stopPropagation(); goNext(); }}
+              className={`${arrowClass} right-4 md:right-8`}>
               <ChevronRight size={28} strokeWidth={1.5} />
             </button>
           )}
 
           {/* Image container */}
           <div
-            className="relative flex max-h-[85vh] w-full max-w-[90vw] items-center justify-center px-16 md:px-24"
+            className={cn(
+              'relative flex items-center justify-center',
+              compact
+                ? 'w-fit max-w-[min(78vw,64rem)]'
+                : 'max-h-[85vh] w-full max-w-[90vw] px-16 md:px-24',
+            )}
             onClick={(e) => e.stopPropagation()}
           >
-              <motion.div
-                className="relative flex w-full items-center justify-center"
-                initial={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
-                animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {current.mediaType === 'video' ? (
-                  <video
-                    src={current.imageUrl}
-                    className="max-h-[85vh] w-auto max-w-full object-contain"
-                    controls
-                    autoPlay
-                    playsInline
-                  />
+            {/* 小屏预览：按钮贴在作品右上角、箭头贴在作品两侧 */}
+            {compact && (
+              <>
+                <div className="absolute -top-11 right-0 z-30 flex items-center gap-1">
+                  {downloadButton}
+                  {closeButton}
+                </div>
+                {hasPrev && (
+                  <button type="button" aria-label="上一张" onClick={(e) => { e.stopPropagation(); goPrev(); }}
+                    className={`${arrowClass} -left-12`}>
+                    <ChevronLeft size={20} strokeWidth={1.5} />
+                  </button>
+                )}
+                {hasNext && (
+                  <button type="button" aria-label="下一张" onClick={(e) => { e.stopPropagation(); goNext(); }}
+                    className={`${arrowClass} -right-12`}>
+                    <ChevronRight size={20} strokeWidth={1.5} />
+                  </button>
+                )}
+              </>
+            )}
+
+            <motion.div
+              className={cn(
+                'relative flex items-center justify-center',
+                !compact && 'w-full',
+              )}
+              initial={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
+              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, scale: 0.92, filter: 'blur(8px)' }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {current.mediaType === 'video' ? (
+                <video
+                  src={current.imageUrl}
+                  className={cn(
+                    'w-auto max-w-full object-contain',
+                    compact && 'rounded-lg shadow-2xl ring-1 ring-white/10',
+                  )}
+                  style={{ maxHeight: mediaMaxH }}
+                  controls
+                  autoPlay
+                  playsInline
+                />
+              ) : compact ? (
+                <>
+                  {/* 小屏预览用原生 img：按图片自身比例显示，不做裁切 */}
+                    <img
+                      src={current.imageUrl}
+                      alt={current.title || '作品'}
+                      className={cn(
+                        'w-auto max-w-full rounded-lg object-contain shadow-2xl ring-1 ring-white/10',
+                        imgLoaded ? 'opacity-100' : 'opacity-0',
+                      )}
+                      style={{ maxHeight: mediaMaxH, transition: 'opacity 0.5s ease-out' }}
+                      onLoad={() => setImgLoaded(true)}
+                      onError={() => setImgLoaded(true)}
+                    />
+                    {!imgLoaded && (
+                      <ShutterSpinner size={22} className="absolute animate-spin text-primary/60" />
+                    )}
+                  </>
                 ) : (
                   <Image
                     src={current.imageUrl}
@@ -245,7 +313,7 @@ const Lightbox: React.FC<LightboxProps> = ({
                     priority
                   />
                 )}
-              </motion.div>
+            </motion.div>
           </div>
 
           {/* Bottom info */}

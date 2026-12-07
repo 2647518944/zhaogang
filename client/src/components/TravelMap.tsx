@@ -645,6 +645,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         open={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
         onIndexChange={setLightboxIndex}
+        compact
       />
 
       <style>{`
