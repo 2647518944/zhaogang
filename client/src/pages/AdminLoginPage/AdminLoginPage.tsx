@@ -58,8 +58,7 @@ const ResetPasswordHelp: React.FC = () => {
             找回登录密码
           </DialogTitle>
           <DialogDescription className="text-sm leading-relaxed">
-            后台仅有一个管理员账号，不提供自助重置链接。
-            请由站点管理员在服务器上执行下面的步骤重置密码。
+            {'后台仅有一个管理员账号，不提供自助重置链接。请由站点管理员在服务器上执行下面的步骤重置密码。'}
           </DialogDescription>
         </DialogHeader>
 
@@ -97,11 +96,12 @@ const ResetPasswordHelp: React.FC = () => {
           ))}
         </ol>
 
-        <div className="rounded-xl border border-border bg-muted/30 p-3">
+        <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-3">
           <p className="text-xs text-muted-foreground">示例（数据库路径按实际部署填写）</p>
-          <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-foreground">
+          <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-foreground">
             {`cd /srv/photoblock/app
-DB_PATH=/srv/photoblock/shared/photoblock.sqlite pnpm run admin:reset`}
+DB_PATH=/srv/photoblock/shared/photoblock.sqlite \\
+pnpm run admin:reset`}
           </pre>
         </div>
 
