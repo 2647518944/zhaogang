@@ -51,6 +51,19 @@ const TravelMap: React.FC<Props> = ({ className }) => {
     moved: boolean;
   } | null>(null);
   const suppressClickRef = useRef(false);
+  // 连续滚轮事件的间隔可能短于一次 render，用 ref 同步最新值，避免丢步。
+  const zoomRef = useRef(MIN_ZOOM);
+  const offsetRef = useRef({ x: 0, y: 0 });
+
+  const commitZoom = (next: number) => {
+    zoomRef.current = next;
+    setZoom(next);
+  };
+
+  const commitOffset = (next: { x: number; y: number }) => {
+    offsetRef.current = next;
+    setOffset(next);
+  };
 
   const clampOffset = (next: { x: number; y: number }, z: number) => {
     const el = mapRef.current;
@@ -119,15 +132,16 @@ const TravelMap: React.FC<Props> = ({ className }) => {
     return pts;
   }, [markers, mapSize, zoom]);
 
-  // 以 focus（相对地图左上角）为锚点缩放，锚点下的经纬度保持不动。
+  // 以 focus（相对地图左上角）为锚点缩放，锚点下的位置保持不动。
   const applyZoom = (next: number, focus?: { x: number; y: number }) => {
-    const z0 = zoom;
+    const z0 = zoomRef.current;
+    const cur = offsetRef.current;
     const z1 = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
     if (Math.abs(z1 - z0) < 0.001) return;
 
     if (z1 === MIN_ZOOM) {
-      setZoom(MIN_ZOOM);
-      setOffset({ x: 0, y: 0 });
+      commitZoom(MIN_ZOOM);
+      commitOffset({ x: 0, y: 0 });
       return;
     }
 
@@ -151,12 +165,9 @@ const TravelMap: React.FC<Props> = ({ className }) => {
     const px = anchor ? anchor.x - cx : 0;
     const py = anchor ? anchor.y - cy : 0;
     const f = z1 / z0;
-    setZoom(z1);
-    setOffset(
-      clampOffset(
-        { x: px - f * (px - offset.x), y: py - f * (py - offset.y) },
-        z1,
-      ),
+    commitZoom(z1);
+    commitOffset(
+      clampOffset({ x: px - f * (px - cur.x), y: py - f * (py - cur.y) }, z1),
     );
   };
 
@@ -166,26 +177,29 @@ const TravelMap: React.FC<Props> = ({ className }) => {
     const el = mapRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
-      const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
-      if (Math.abs(next - zoom) < 0.001) return;
+      const current = zoomRef.current;
+      const factor = e.deltaY < 0 ? 1.25 : 1 / 1.25;
+      const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current * factor));
+      if (Math.abs(next - current) < 0.001) return;
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       applyZoom(next, { x: e.clientX - rect.left, y: e.clientY - rect.top });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [zoom, offset, markers]);
+    // applyZoom 依赖 ref，不需要随 zoom/offset 重新绑定
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markers]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     // 不在这里做 pointer capture：一旦捕获，坐标点的 click 会被吞掉。
-    if (zoom <= MIN_ZOOM || e.button !== 0) return;
+    if (zoomRef.current <= MIN_ZOOM || e.button !== 0) return;
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      baseX: offset.x,
-      baseY: offset.y,
+      baseX: offsetRef.current.x,
+      baseY: offsetRef.current.y,
       moved: false,
     };
   };
@@ -201,7 +215,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
       setPanning(true);
       e.currentTarget.setPointerCapture(e.pointerId);
     }
-    setOffset(clampOffset({ x: d.baseX + dx, y: d.baseY + dy }, zoom));
+    commitOffset(clampOffset({ x: d.baseX + dx, y: d.baseY + dy }, zoomRef.current));
   };
 
   const handlePointerEnd = () => {
@@ -410,6 +424,14 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           >
             重置
           </button>
+          <span
+            aria-hidden="true"
+            className={`select-none text-[10px] tabular-nums text-[color:var(--text)] transition-opacity ${
+              zoom > MIN_ZOOM ? 'opacity-45' : 'opacity-0'
+            }`}
+          >
+            {zoom.toFixed(1)}×
+          </span>
         </div>
 
         <AnimatePresence>
