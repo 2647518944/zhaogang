@@ -22,6 +22,9 @@ ui-*.png
 .wrangler/
 .mf/
 
+# WorkBuddy workspace data
+.workbuddy/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

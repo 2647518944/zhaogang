@@ -25,8 +25,10 @@
   color: var(--foreground);
 }
 
-/* 覆盖各页面原有的按钮圆角，作品画框和组合按钮的接缝由各自组件绘制。 */
-:where(
+/* 覆盖各页面原有的按钮圆角，作品画框和组合按钮的接缝由各自组件绘制。
+   用 :is() 而非 :where()，使本规则特异度高于 Tailwind 的 rounded-* 工具类，
+   从而统一压过各按钮上残留的 rounded-full / rounded-md / rounded-sm。 */
+:is(
   button, [role='button'], [role='tab'], [role='menuitem'], [data-slot='button'],
   input[type='button'], input[type='submit'], input[type='reset'],
   .site-nav a, .mobile-site-menu a, .admin-section-nav a, .admin-page-nav a
