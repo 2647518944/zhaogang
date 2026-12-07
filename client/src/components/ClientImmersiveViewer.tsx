@@ -516,7 +516,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     }}
                     transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
                     className={cn(
-                      'relative max-h-full max-w-full select-none object-contain',
+                      'relative max-h-full max-w-full select-none object-contain drop-shadow-[0_18px_38px_rgba(0,0,0,0.5)]',
                       scale > MIN_SCALE ? 'cursor-grab' : 'cursor-zoom-in',
                       isDragging && 'cursor-grabbing',
                     )}
