@@ -17,11 +17,9 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 2048;
 const ZOOM_STEP = 1.6;
 const TILE = 256;
-// Esri 暗色底图：免 key、全球覆盖到县级/街道级，与站点的深色底完全贴合。
+// 高德中文瓦片（县界、乡镇名、水系齐全），再用 CSS 反色压成暗灰色调。
 const TILE_URL = (x: number, y: number, z: number) =>
-  `https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
-const LABEL_URL = (x: number, y: number, z: number) =>
-  `https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/${z}/${y}/${x}`;
+  `https://webrd0${((x + y) % 4) + 1}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=${x}&y=${y}&z=${z}`;
 
 /** 经纬度 → Web Mercator 归一化坐标（0..1）。 */
 const toUnit = (lng: number, lat: number): [number, number] => {
@@ -164,7 +162,8 @@ const TravelMap: React.FC<Props> = ({ className }) => {
   const tiles = useMemo(() => {
     const { w, h, worldW, cxU, cyU } = metrics;
     if (!w || !h) return { z: 0, items: [] as { key: string; x: number; y: number; left: number; top: number; size: number; z: number }[] };
-    const z = Math.max(1, Math.min(18, Math.ceil(Math.log2(worldW / TILE))));
+    // 高德 1-2 级基本是空白底，最低从 3 级起用
+    const z = Math.max(3, Math.min(18, Math.ceil(Math.log2(worldW / TILE))));
     const t = TILE * 2 ** z;
     const k = worldW / t;
     const px0 = cxU * t - w / 2 / k;
@@ -392,7 +391,8 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         <div
           className="pointer-events-none absolute inset-0 select-none"
           style={{
-            filter: 'brightness(0.74) saturate(0.6) contrast(1.03)',
+            filter: 'grayscale(1) invert(1) brightness(0.62) contrast(1.02)',
+            backgroundColor: 'var(--bg)',
           }}
         >
           {tiles.items.map((tile) => (
@@ -409,40 +409,13 @@ const TravelMap: React.FC<Props> = ({ className }) => {
                 width: tile.size,
                 height: tile.size,
                 maxWidth: 'none',
-                // 上一级瓦片做底衬：新层级还在路上时不会露出空洞
+                // 上一级瓦片垫底：新层级还在路上时不会露出空洞
                 backgroundImage: `url(${TILE_URL(tile.x >> 2, tile.y >> 2, Math.max(0, tile.z - 2))})`,
                 backgroundSize: '100% 100%',
-                backgroundColor: 'transparent',
               }}
             />
           ))}
         </div>
-
-        {/* 地名层：升到县级（z>=7）才出现县名、乡镇名 */}
-        {tiles.z >= 7 && (
-          <div
-            className="pointer-events-none absolute inset-0 select-none"
-            style={{ opacity: 0.55, mixBlendMode: 'screen' }}
-          >
-            {tiles.items.map((tile) => (
-              <img
-                key={`lb-${tile.key}`}
-                src={LABEL_URL(tile.x, tile.y, tile.z)}
-                alt=""
-                draggable={false}
-                loading="eager"
-                style={{
-                  position: 'absolute',
-                  left: tile.left,
-                  top: tile.top,
-                  width: tile.size,
-                  height: tile.size,
-                  maxWidth: 'none',
-                }}
-              />
-            ))}
-          </div>
-        )}
 
         {/* 金色坐标点：按当前视图直接算屏幕坐标，任意倍率下位置都精确 */}
         <div className="absolute inset-0">
@@ -537,7 +510,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
         </div>
 
         <span className="pointer-events-none absolute bottom-3 right-3 z-20 select-none text-[9px] text-[color:var(--text)] opacity-25">
-          © Esri · OpenStreetMap contributors
+          © 高德地图
         </span>
 
         <AnimatePresence>
