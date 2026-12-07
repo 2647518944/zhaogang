@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Camera, Compass, Film, Minus, Mountain, Plus, X } from 'lucide-react';
+import { Camera, Compass, Film, Mountain, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getArtworks, getLocationMarkers } from '@client/src/api/portfolio';
@@ -15,7 +15,6 @@ interface Props {
 const MIN_ZOOM = 1;
 // 上限够放大到街道级别：屏幕上一像素约十几米。
 const MAX_ZOOM = 2048;
-const ZOOM_STEP = 1.6;
 const TILE = 256;
 // 高德中文瓦片（县界、乡镇名、水系齐全），再用 CSS 反色压成暗灰色调。
 const TILE_URL = (x: number, y: number, z: number) =>
@@ -472,24 +471,6 @@ const TravelMap: React.FC<Props> = ({ className }) => {
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            aria-label="缩小地图"
-            disabled={zoom <= MIN_ZOOM}
-            onClick={() => applyZoom(zoom / ZOOM_STEP)}
-            className="flex h-7 w-7 items-center justify-center rounded-sm border border-[color:var(--border)] bg-[color:var(--bg)]/80 text-[color:var(--text)] opacity-60 backdrop-blur-sm transition hover:border-primary/40 hover:text-primary hover:opacity-100 disabled:cursor-default disabled:opacity-25"
-          >
-            <Minus size={13} strokeWidth={1.5} />
-          </button>
-          <button
-            type="button"
-            aria-label="放大地图"
-            disabled={zoom >= MAX_ZOOM}
-            onClick={() => applyZoom(zoom * ZOOM_STEP)}
-            className="flex h-7 w-7 items-center justify-center rounded-sm border border-[color:var(--border)] bg-[color:var(--bg)]/80 text-[color:var(--text)] opacity-60 backdrop-blur-sm transition hover:border-primary/40 hover:text-primary hover:opacity-100 disabled:cursor-default disabled:opacity-25"
-          >
-            <Plus size={13} strokeWidth={1.5} />
-          </button>
           <button
             type="button"
             aria-label="重置地图缩放"
