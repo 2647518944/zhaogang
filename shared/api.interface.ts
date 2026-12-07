@@ -201,6 +201,23 @@ export interface AdminUpdateAccountRequest {
   oldPassword: string;
   username?: string;
   newPassword?: string;
+  /** 留空字符串表示解绑 */
+  email?: string;
+  phone?: string;
+}
+
+export interface AdminAccountInfo {
+  username: string;
+  email: string;
+  phone: string;
+}
+
+/** 登录页「忘记密码」展示的联系方式，已做脱敏处理。 */
+export interface AdminRecoveryContact {
+  hasEmail: boolean;
+  hasPhone: boolean;
+  email: string;
+  phone: string;
 }
 
 export interface SiteSettings {

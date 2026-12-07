@@ -12,6 +12,19 @@ interface AdminUserRow {
   password_hash: string;
 }
 
+interface AdminContactRow {
+  email: string | null;
+  phone: string | null;
+}
+
+export interface AdminContact {
+  email: string;
+  phone: string;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_PATTERN = /^\+?[0-9][0-9\s-]{5,19}$/;
+
 export interface AdminSession {
   adminId: string;
   username: string;
@@ -195,6 +208,61 @@ export async function requireAdmin(
   return session;
 }
 
+export async function getAdminContact(
+  env: Env,
+  adminId: string,
+): Promise<AdminContact> {
+  const row = await env.DB.prepare(`
+    SELECT email, phone
+    FROM admin_contacts
+    WHERE admin_id = ?
+    LIMIT 1
+  `)
+    .bind(adminId)
+    .first<AdminContactRow>();
+  return {
+    email: row?.email?.trim() ?? '',
+    phone: row?.phone?.trim() ?? '',
+  };
+}
+
+// 空字符串表示解绑，返回空串；其余情况返回规范化后的值。
+function normalizeEmailInput(value: unknown): string {
+  if (typeof value !== 'string') throw new HttpError(400, '邮箱格式不正确');
+  const email = value.trim();
+  if (!email) return '';
+  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    throw new HttpError(400, '邮箱格式不正确');
+  }
+  return email.toLowerCase();
+}
+
+function normalizePhoneInput(value: unknown): string {
+  if (typeof value !== 'string') throw new HttpError(400, '电话号码格式不正确');
+  const phone = value.trim();
+  if (!phone) return '';
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 20 || !PHONE_PATTERN.test(phone)) {
+    throw new HttpError(400, '电话号码格式不正确，例如 13800000000 或 +86 138 0000 0000');
+  }
+  return phone;
+}
+
+/** 登录页展示用：保留首字母与域名。 */
+export function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return '';
+  const hidden = '*'.repeat(Math.min(Math.max(local.length - 1, 2), 3));
+  return `${local.slice(0, 1)}${hidden}@${domain}`;
+}
+
+/** 登录页展示用：保留前 3 位与后 4 位。 */
+export function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return '';
+  return `${digits.slice(0, 3)}****${digits.slice(-4)}`;
+}
+
 async function findUser(
   env: Env,
   username: string,
@@ -328,9 +396,11 @@ export async function updateAdminAccount(
     oldPassword?: unknown;
     username?: unknown;
     newPassword?: unknown;
+    email?: unknown;
+    phone?: unknown;
   },
-): Promise<{ username: string }> {
-  const { oldPassword, username, newPassword } = changes;
+): Promise<{ username: string; email: string; phone: string }> {
+  const { oldPassword, username, newPassword, email, phone } = changes;
   if (!session.tokenHash) {
     throw new HttpError(403, '请使用管理员账号登录后修改账号信息');
   }
@@ -357,16 +427,36 @@ export async function updateAdminAccount(
   }
 
   const nextUsername = typeof username === 'string' ? username.trim() : user.username;
-  if (nextUsername === user.username && newPassword === undefined) {
-    throw new HttpError(400, '请填写要修改的用户名或密码');
+  const passwordChanged = typeof newPassword === 'string';
+  const emailChanged = email !== undefined;
+  const phoneChanged = phone !== undefined;
+
+  if (
+    !passwordChanged &&
+    !emailChanged &&
+    !phoneChanged &&
+    nextUsername === user.username
+  ) {
+    throw new HttpError(400, '请填写要修改的内容');
   }
 
-  // A fresh hash ties session revocation to this update, including when only the username changes.
-  const passwordHash = await createPasswordHash(
-    typeof newPassword === 'string' ? newPassword : oldPassword,
-  );
+  // 联系方式可以只改其中一项，未提交的另一项保持原值。
+  const nextEmail = emailChanged ? normalizeEmailInput(email) : '';
+  const nextPhone = phoneChanged ? normalizePhoneInput(phone) : '';
+  let emailToStore = nextEmail;
+  let phoneToStore = nextPhone;
+  if (emailChanged !== phoneChanged) {
+    const current = await getAdminContact(env, user.id);
+    if (!emailChanged) emailToStore = current.email;
+    if (!phoneChanged) phoneToStore = current.phone;
+  }
+
+  // 只有改密码才重新生成哈希并吊销其他会话；改联系方式不影响已登录设备。
+  const passwordHash = passwordChanged
+    ? await createPasswordHash(newPassword)
+    : user.password_hash;
   try {
-    const [updated] = await env.DB.batch([
+    const statements = [
       env.DB.prepare(`
         UPDATE admin_users
         SET username = ?, password_hash = ?, updated_at = CURRENT_TIMESTAMP
@@ -383,12 +473,29 @@ export async function updateAdminAccount(
         session.tokenHash,
         new Date().toISOString(),
       ),
-      env.DB.prepare(`
-        DELETE FROM admin_sessions
-        WHERE admin_id = ? AND token_hash <> ?
-          AND EXISTS (SELECT 1 FROM admin_users WHERE id = ? AND password_hash = ?)
-      `).bind(user.id, session.tokenHash, user.id, passwordHash),
-    ]);
+    ];
+    if (passwordChanged) {
+      statements.push(
+        env.DB.prepare(`
+          DELETE FROM admin_sessions
+          WHERE admin_id = ? AND token_hash <> ?
+            AND EXISTS (SELECT 1 FROM admin_users WHERE id = ? AND password_hash = ?)
+        `).bind(user.id, session.tokenHash, user.id, passwordHash),
+      );
+    }
+    if (emailChanged || phoneChanged) {
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO admin_contacts (admin_id, email, phone, updated_at)
+          VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+          ON CONFLICT(admin_id) DO UPDATE SET
+            email = excluded.email,
+            phone = excluded.phone,
+            updated_at = CURRENT_TIMESTAMP
+        `).bind(user.id, emailToStore || null, phoneToStore || null),
+      );
+    }
+    const [updated] = await env.DB.batch(statements);
     if (updated.meta.changes !== 1) {
       throw new HttpError(409, '账号信息或登录状态已变化，请刷新页面后重试');
     }
@@ -401,7 +508,7 @@ export async function updateAdminAccount(
     }
     throw error;
   }
-  return { username: nextUsername };
+  return { username: nextUsername, email: emailToStore, phone: phoneToStore };
 }
 
 export function assertSameOrigin(request: Request): void {

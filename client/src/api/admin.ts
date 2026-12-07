@@ -1,7 +1,9 @@
 import { apiClient as axiosForBackend } from './http';
 import type {
+  AdminAccountInfo,
   AdminLoginRequest,
   AdminLoginResponse,
+  AdminRecoveryContact,
   AdminUpdateAccountRequest,
   AdminStatus,
 } from '@shared/api.interface';
@@ -25,7 +27,15 @@ export const adminLogout = (): Promise<{ success: boolean }> =>
 
 export const adminUpdateAccount = (
   body: AdminUpdateAccountRequest,
-): Promise<{ username: string }> =>
+): Promise<AdminAccountInfo> =>
   axiosForBackend
     .patch(`${API_PREFIX}/account`, body)
+    .then((r) => r.data.data);
+
+export const getAdminAccount = (): Promise<AdminAccountInfo> =>
+  axiosForBackend.get(`${API_PREFIX}/account`).then((r) => r.data.data);
+
+export const getAdminRecoveryContact = (): Promise<AdminRecoveryContact> =>
+  axiosForBackend
+    .get(`${API_PREFIX}/recovery-contact`)
     .then((r) => r.data.data);

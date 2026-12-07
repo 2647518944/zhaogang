@@ -170,6 +170,27 @@ async function main() {
       throw new Error(`管理员账号不存在：${username}${known}`);
     }
 
+    // 顺带打印账号绑定的联系方式，便于确认改的是哪个账号；旧库没有该表时跳过。
+    try {
+      const contact = database
+        .prepare(
+          `SELECT email, phone FROM admin_contacts
+           WHERE admin_id = (SELECT id FROM admin_users WHERE username = ?)`,
+        )
+        .get(username);
+      const parts = [
+        contact?.email ? `邮箱 ${contact.email}` : '',
+        contact?.phone ? `电话 ${contact.phone}` : '',
+      ].filter(Boolean);
+      console.log(
+        parts.length > 0
+          ? `账号「${username}」已绑定：${parts.join('，')}`
+          : `账号「${username}」尚未绑定邮箱或电话`,
+      );
+    } catch {
+      console.log('提示：数据库尚未包含联系方式表，可忽略');
+    }
+
     let password = options.password || process.env.ADMIN_NEW_PASSWORD || '';
     if (!password) {
       password = await askLine('请输入新密码（至少 12 个字符，输入时不显示）：', {

@@ -54,13 +54,30 @@ export const useAdminUpdateAccount = () => {
     mutationFn: (body: AdminUpdateAccountRequest) =>
       adminApi.adminUpdateAccount(body),
     retry: false,
-    onSuccess: async ({ username }) => {
+    onSuccess: async ({ username, email, phone }) => {
       await queryClient.cancelQueries({ queryKey: ['admin', 'status'] });
       queryClient.setQueryData(['admin', 'status'], {
         isLoggedIn: true,
         username,
         authMethod: 'password',
       });
+      queryClient.setQueryData(['admin', 'account'], { username, email, phone });
     },
   });
 };
+
+export const useAdminAccount = () =>
+  useQuery({
+    queryKey: ['admin', 'account'],
+    queryFn: () => adminApi.getAdminAccount(),
+    staleTime: 0,
+    retry: false,
+  });
+
+export const useAdminRecoveryContact = () =>
+  useQuery({
+    queryKey: ['admin', 'recovery-contact'],
+    queryFn: () => adminApi.getAdminRecoveryContact(),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });

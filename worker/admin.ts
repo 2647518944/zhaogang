@@ -1,8 +1,11 @@
 import {
   authenticateRequest,
   assertSameOrigin,
+  getAdminContact,
   loginAdmin,
   logoutAdmin,
+  maskEmail,
+  maskPhone,
   requireAdmin,
   updateAdminAccount,
 } from './auth';
@@ -666,12 +669,46 @@ async function adminApi(
     return response;
   }
 
+  // 登录页「忘记密码」用：只返回是否绑定与脱敏后的联系方式，不需要登录。
+  if (pathname === '/api/admin/recovery-contact' && method === 'GET') {
+    let contact = { email: '', phone: '' };
+    try {
+      const row = await env.DB.prepare(`
+        SELECT email, phone FROM admin_contacts
+        ORDER BY updated_at DESC
+        LIMIT 1
+      `).first<{ email: string | null; phone: string | null }>();
+      contact = {
+        email: row?.email?.trim() ?? '',
+        phone: row?.phone?.trim() ?? '',
+      };
+    } catch (error) {
+      // 表尚未创建（未执行 0004 迁移）时不应影响登录页展示。
+      console.error('读取找回联系方式失败', error);
+    }
+    return ok({
+      hasEmail: Boolean(contact.email),
+      hasPhone: Boolean(contact.phone),
+      email: contact.email ? maskEmail(contact.email) : '',
+      phone: contact.phone ? maskPhone(contact.phone) : '',
+    });
+  }
+
   const session = await requireAdmin(request, env);
   if (
     method !== 'GET' &&
     pathname !== '/api/admin/status'
   ) {
     assertSameOrigin(request);
+  }
+
+  if (pathname === '/api/admin/account' && method === 'GET') {
+    const contact = await getAdminContact(env, session.adminId);
+    return ok({
+      username: session.username,
+      email: contact.email,
+      phone: contact.phone,
+    });
   }
 
   if (pathname === '/api/admin/account' && method === 'PATCH') {

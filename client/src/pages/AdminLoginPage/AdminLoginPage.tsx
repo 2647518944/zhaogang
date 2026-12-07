@@ -24,7 +24,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
-import { useAdminLogin, useAdminStatus } from '@client/src/hooks/useAdmin';
+import { useAdminLogin, useAdminRecoveryContact, useAdminStatus } from '@client/src/hooks/useAdmin';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
 
 const fieldIconClassName =
@@ -36,62 +36,91 @@ const resetSteps = [
   '重置成功后，该账号所有已登录的后台会话会立即退出，用新密码重新登录即可。',
 ];
 
-const ResetPasswordHelp: React.FC = () => (
-  <Dialog>
-    <DialogTrigger asChild>
-      <Button
-        type="button"
-        variant="ghost"
-        className="h-auto px-2 py-1 text-sm font-normal text-muted-foreground hover:text-primary"
-      >
-        忘记密码？
-      </Button>
-    </DialogTrigger>
-    <DialogContent className="max-w-lg rounded-2xl">
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
-          <KeyRound aria-hidden="true" className="size-4 text-primary" />
-          找回登录密码
-        </DialogTitle>
-        <DialogDescription className="text-sm leading-relaxed">
-          后台仅有一个管理员账号，未绑定邮箱或手机号，因此无法自助发放重置链接。
-          请由站点管理员在服务器上执行下面的步骤重置密码。
-        </DialogDescription>
-      </DialogHeader>
+const ResetPasswordHelp: React.FC = () => {
+  const { data: contact } = useAdminRecoveryContact();
+  const hasContact = Boolean(contact?.hasEmail || contact?.hasPhone);
 
-      <ol className="space-y-3">
-        {resetSteps.map((step, index) => (
-          <li key={step} className="flex gap-3 text-sm leading-relaxed text-foreground">
-            <span className="tnum mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] text-muted-foreground">
-              {index + 1}
-            </span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-auto px-2 py-1 text-sm font-normal text-muted-foreground hover:text-primary"
+        >
+          忘记密码？
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+            <KeyRound aria-hidden="true" className="size-4 text-primary" />
+            找回登录密码
+          </DialogTitle>
+          <DialogDescription className="text-sm leading-relaxed">
+            后台仅有一个管理员账号，不提供自助重置链接。
+            请由站点管理员在服务器上执行下面的步骤重置密码。
+          </DialogDescription>
+        </DialogHeader>
 
-      <div className="rounded-xl border border-border bg-muted/30 p-3">
-        <p className="text-xs text-muted-foreground">示例（数据库路径按实际部署填写）</p>
-        <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-foreground">
-          {`cd /srv/photoblock/app
+        {hasContact && (
+          <div className="rounded-xl border border-border bg-muted/30 p-3">
+            <p className="text-xs text-muted-foreground">已绑定的联系方式</p>
+            <dl className="mt-2 space-y-1 text-sm text-foreground">
+              {contact?.hasEmail && (
+                <div className="flex gap-2">
+                  <dt className="text-muted-foreground">邮箱</dt>
+                  <dd className="font-mono">{contact.email}</dd>
+                </div>
+              )}
+              {contact?.hasPhone && (
+                <div className="flex gap-2">
+                  <dt className="text-muted-foreground">电话</dt>
+                  <dd className="tnum font-mono">{contact.phone}</dd>
+                </div>
+              )}
+            </dl>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              出于安全考虑这里只显示脱敏信息，用于确认这是谁的账号。找回密码仍需站点管理员操作。
+            </p>
+          </div>
+        )}
+
+        <ol className="space-y-3">
+          {resetSteps.map((step, index) => (
+            <li key={step} className="flex gap-3 text-sm leading-relaxed text-foreground">
+              <span className="tnum mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] text-muted-foreground">
+                {index + 1}
+              </span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="rounded-xl border border-border bg-muted/30 p-3">
+          <p className="text-xs text-muted-foreground">示例（数据库路径按实际部署填写）</p>
+          <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-foreground">
+            {`cd /srv/photoblock/app
 DB_PATH=/srv/photoblock/shared/photoblock.sqlite pnpm run admin:reset`}
-        </pre>
-      </div>
+          </pre>
+        </div>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        如果你不是站点管理员，请联系摄影师本人协助重置；重置完成后无需重启服务。
-      </p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          如果你不是站点管理员，请联系摄影师本人协助重置；重置完成后无需重启服务。
+          {!hasContact && ' 管理员登录后台后可在「账号设置」中绑定邮箱和电话，方便以后找回。'}
+        </p>
 
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button type="button" variant="secondary" className="h-10 w-full sm:w-auto">
-            我知道了
-          </Button>
-        </DialogClose>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
-);
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="secondary" className="h-10 w-full sm:w-auto">
+              我知道了
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 const getErrMsg = (err: unknown): string => {
   if (err instanceof Error && err.message) return err.message;

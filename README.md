@@ -61,8 +61,8 @@ Cloudflare Workers、D1 和阿里云 OSS。
 
 ## 找回后台密码
 
-后台只有一个管理员账号，未绑定邮箱或手机号，所以不提供「忘记密码」自助重置链接。
-登录页的「忘记密码？」只说明操作步骤，真正的重置在服务器上执行：
+后台只有一个管理员账号，所以不提供「忘记密码」自助重置链接。
+登录页的「忘记密码？」会显示账号已绑定的脱敏联系方式，真正的重置在服务器上执行：
 
 ```powershell
 # 在项目目录执行，DB_PATH 与服务使用的数据库一致（默认 /srv/photoblock/shared/photoblock.sqlite）
@@ -80,6 +80,20 @@ DB_PATH=/srv/photoblock/shared/photoblock.sqlite pnpm run admin:reset
 `--password` 参数或 `ADMIN_NEW_PASSWORD` 环境变量免交互传入。
 存在多个管理员账号时用 `--username` 指定目标账号。
 重置会同时删除该账号的全部后台会话，旧密码和旧的登录状态立即失效，改完不需要重启服务。
+
+### 绑定邮箱和电话
+
+登录后台后进入「站点设置 → 管理员账号」，可以填写绑定邮箱和绑定电话（可留空表示不绑定），
+保存时需要输入原密码。绑定后登录页的「忘记密码？」会显示脱敏后的联系方式，
+例如 `s***@luye.photo`、`861****1234`，用来确认这是哪个账号，不暴露完整信息。
+
+联系方式存放在独立的 `admin_contacts` 表（`migrations/0004_admin_contacts.sql`），
+与密码表分离；查询只返回脱敏值，完整信息不通过任何公开接口输出。
+部署到新环境时先应用迁移：
+
+```powershell
+node scripts/init-local-db.mjs <数据库路径>
+```
 
 ## Cloudflare 生产部署
 

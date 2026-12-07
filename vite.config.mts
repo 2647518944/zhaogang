@@ -34,7 +34,8 @@ function sparkJsonPlugin(): Plugin {
 // 本地开发代理：http-proxy 在本机 loopback 下会间歇性 ECONNRESET，
 // 这里用 Node fetch 直接转发 /api 与 /media，保持同源开发体验。
 function devApiProxyPlugin(): Plugin {
-  const target = 'http://127.0.0.1:8787';
+  // 默认连本地 8787；用 DEV_API_TARGET 可以指向临时实例做验证。
+  const target = process.env.DEV_API_TARGET || 'http://127.0.0.1:8787';
   const hopHeaders = new Set([
     'host',
     'connection',

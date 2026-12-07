@@ -134,6 +134,7 @@ import ShutterLogo from '@client/src/components/ShutterLogo';
 import { cn } from '@client/src/lib/utils';
 import * as portfolio from '@client/src/api/portfolio';
 import {
+  useAdminAccount,
   useAdminLogout,
   useAdminStatus,
   useAdminUpdateAccount,
@@ -330,14 +331,23 @@ const StorageSettingsPanel: React.FC = () => (
 
 const AccountSettingsPanel: React.FC = () => {
   const { data: status } = useAdminStatus();
+  const { data: account } = useAdminAccount();
   const mutation = useAdminUpdateAccount();
   const [usernameDraft, setUsernameDraft] = useState<string | null>(null);
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const currentUsername = status?.username ?? '';
+  const currentEmail = account?.email ?? '';
+  const currentPhone = account?.phone ?? '';
   const username = usernameDraft ?? currentUsername;
+  const email = emailDraft ?? currentEmail;
+  const phone = phoneDraft ?? currentPhone;
   const usernameChanged = username.trim() !== currentUsername;
+  const emailChanged = email.trim() !== currentEmail;
+  const phoneChanged = phone.trim() !== currentPhone;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -349,16 +359,24 @@ const AccountSettingsPanel: React.FC = () => {
       toast.error('两次输入的新密码不一致');
       return;
     }
+    if (emailChanged && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      toast.error('邮箱格式不正确');
+      return;
+    }
     mutation.mutate(
       {
         oldPassword,
         username: usernameChanged ? username.trim() : undefined,
         newPassword: newPassword || undefined,
+        email: emailChanged ? email.trim() : undefined,
+        phone: phoneChanged ? phone.trim() : undefined,
       },
       {
         onSuccess: () => {
           toast.success('管理员账号已更新');
           setUsernameDraft(null);
+          setEmailDraft(null);
+          setPhoneDraft(null);
           setOldPassword('');
           setNewPassword('');
           setConfirmPassword('');
@@ -374,6 +392,9 @@ const AccountSettingsPanel: React.FC = () => {
     <div className="max-w-xl space-y-5">
       <div>
         <h2 className="font-display text-2xl">管理员账号</h2>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          绑定邮箱或电话后，忘记密码时可以在登录页看到脱敏后的联系线索，方便找回。
+        </p>
       </div>
       {status?.authMethod === 'access' ? (
         <Link
@@ -394,6 +415,30 @@ const AccountSettingsPanel: React.FC = () => {
               autoComplete="username"
               autoCapitalize="none"
               required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="admin-account-email">绑定邮箱</Label>
+            <Input
+              id="admin-account-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmailDraft(event.target.value)}
+              placeholder="留空表示不绑定"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="admin-account-phone">绑定电话</Label>
+            <Input
+              id="admin-account-phone"
+              type="tel"
+              value={phone}
+              onChange={(event) => setPhoneDraft(event.target.value)}
+              placeholder="留空表示不绑定，例如 13800000000"
+              autoComplete="tel"
             />
           </div>
           <div className="space-y-2">
@@ -437,7 +482,7 @@ const AccountSettingsPanel: React.FC = () => {
               mutation.isPending ||
               !oldPassword ||
               !username.trim() ||
-              (!usernameChanged && !newPassword)
+              (!usernameChanged && !emailChanged && !phoneChanged && !newPassword)
             }
           >
             {mutation.isPending && (
