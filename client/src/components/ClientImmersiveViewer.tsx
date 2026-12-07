@@ -425,13 +425,6 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
 
           {/* 主图区 */}
           <div className="relative min-h-0 flex-1">
-            {!isVideo && (
-              <div
-                className="pointer-events-none absolute inset-[-6rem] scale-110 bg-cover bg-center opacity-75 blur-[48px] saturate-[0.6] brightness-110"
-                style={{ backgroundImage: `url("${currentImage.src}")` }}
-                aria-hidden="true"
-              />
-            )}
             <div className="pointer-events-none absolute inset-0 bg-black/10" />
 
             {images.length > 1 && (
@@ -483,16 +476,6 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                 onMouseDown={handleMouseDown}
                 onClick={handleImageClick}
               >
-                {/* 自适应投影：同图虚化副本垫底，亮边出亮投影、暗边出暗投影 */}
-                {!isVideo && (
-                  <img
-                    src={currentImage.src}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 m-auto max-h-full max-w-full scale-[1.06] object-contain opacity-90 blur-xl"
-                  />
-                )}
                 {isVideo ? (
                   <video
                     key={mediaKey}
@@ -634,7 +617,7 @@ const ClientImmersiveViewer: React.FC<ClientImmersiveViewerProps> = ({
                     <motion.span
                       layoutId="filmstrip-active-frame"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className={cn('pointer-events-none absolute -inset-[3px] border-2 border-primary shadow-[0_0_14px] shadow-primary/35', isVideo ? 'rounded-button' : 'rounded-[5px]')}
+                      className={cn('pointer-events-none absolute -inset-[3px] border-2 border-primary', isVideo ? 'rounded-button' : 'rounded-[5px]')}
                     />
                   )}
                 </motion.button>
