@@ -260,6 +260,7 @@ const TravelMap: React.FC<Props> = ({ className }) => {
                             <Image
                               src={artwork.imageUrl}
                               alt={artwork.title}
+                              priority
                               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                           )}

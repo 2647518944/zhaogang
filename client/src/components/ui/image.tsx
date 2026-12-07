@@ -181,6 +181,7 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
     const [retry, setRetry] = React.useState(0);
     const [failed, setFailed] = React.useState(false);
     const retryTimer = React.useRef<number | null>(null);
+    const innerImgRef = React.useRef<HTMLImageElement | null>(null);
 
     const defaultFormat = React.useMemo(
       () => (supportWebp() ? 'webp' : undefined),
@@ -195,6 +196,23 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
       setRetry(0);
       setFailed(false);
     }, [src]);
+
+    // 命中浏览器缓存时，图片可能在监听器绑定前就已加载完成，load 事件会丢失，
+    // 导致组件永远停在占位态（缩略图空白）。挂载后主动核对一次真实加载状态。
+    React.useEffect(() => {
+      const el = innerImgRef.current;
+      if (!el) return;
+      const check = () => {
+        if (el.complete && el.naturalWidth > 0) {
+          setLoaded(true);
+          return true;
+        }
+        return false;
+      };
+      if (check()) return;
+      const timer = window.setTimeout(check, 300);
+      return () => window.clearTimeout(timer);
+    }, [src, retry]);
 
     React.useEffect(
       () => () => {
@@ -294,7 +312,13 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
             <img
               {...rest}
               key={retry}
-              ref={ref}
+              ref={(node) => {
+                innerImgRef.current = node;
+                if (typeof ref === 'function') ref(node);
+                else if (ref) {
+                  (ref as React.MutableRefObject<HTMLImageElement | null>).current = node;
+                }
+              }}
               src={finalSrc}
               width={width}
               height={height}
