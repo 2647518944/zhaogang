@@ -1244,6 +1244,10 @@ const ImageShowcaseSection: React.FC = () => {
               className="object-cover transition-transform duration-700 group-hover:scale-[1.025]"
             />
             <span className="absolute inset-0 bg-background/35" />
+            <span className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100">
+              <span className="absolute left-0 top-0 h-4 w-4 border-l border-t border-primary/60" />
+              <span className="absolute bottom-0 right-0 h-4 w-4 border-b border-r border-primary/60" />
+            </span>
           </motion.button>
         )}
 
@@ -1257,7 +1261,7 @@ const ImageShowcaseSection: React.FC = () => {
             onClick={openCurrent}
             aria-label={`查看图片信息：${current.title}`}
             className={cn(
-              'group absolute left-1/2 top-0 z-20 h-full w-full -translate-x-1/2 cursor-zoom-in overflow-hidden rounded-sm border border-foreground/15 bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
+              'group absolute left-1/2 top-0 z-20 h-full w-full -translate-x-1/2 cursor-zoom-in overflow-hidden rounded-sm border border-foreground/15 bg-muted/30 transition-colors duration-500 hover:border-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
             )}
           >
             <Image
@@ -1269,6 +1273,10 @@ const ImageShowcaseSection: React.FC = () => {
               className="object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.018]"
             />
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-background/5" />
+            <span className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100">
+              <span className="absolute left-0 top-0 h-8 w-8 border-l-2 border-t-2 border-primary/90 md:h-12 md:w-12" />
+              <span className="absolute bottom-0 right-0 h-8 w-8 border-b-2 border-r-2 border-primary/90 md:h-12 md:w-12" />
+            </span>
             <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 text-left md:p-5">
               <span>
                 <span className="block h-px w-8 bg-primary/80" />
@@ -1308,6 +1316,10 @@ const ImageShowcaseSection: React.FC = () => {
               className="object-cover transition-transform duration-700 group-hover:scale-[1.025]"
             />
             <span className="absolute inset-0 bg-background/35" />
+            <span className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100">
+              <span className="absolute left-0 top-0 h-4 w-4 border-l border-t border-primary/60" />
+              <span className="absolute bottom-0 right-0 h-4 w-4 border-b border-r border-primary/60" />
+            </span>
           </motion.button>
         )}
 
