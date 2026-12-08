@@ -2972,6 +2972,10 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
         takenAt: item.form.takenAt || undefined,
       };
       await onUpload(body, item.file);
+      const remaining = items.filter(
+        (entry, index) =>
+          index !== currentIndex && entry.status !== 'done',
+      ).length;
       setItems((prev) =>
         prev.map((entry, index) =>
           index === currentIndex
@@ -2979,6 +2983,12 @@ const BatchArtworkDialog: React.FC<BatchArtworkDialogProps> = ({
             : entry,
         ),
       );
+      if (remaining === 0) {
+        toast.success(`已完成 ${items.length} 个作品的上传`);
+        // 全部上传完成后回到作品列表，不再停留在弹窗里。
+        onOpenChange(false);
+        return;
+      }
       const nextIndex = items.findIndex(
         (entry, index) =>
           index !== currentIndex &&
