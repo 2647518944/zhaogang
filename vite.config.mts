@@ -91,7 +91,13 @@ function devApiProxyPlugin(): Plugin {
             res.setHeader(key, value);
           });
           const cookies = response.headers.getSetCookie();
-          if (cookies.length > 0) res.setHeader('set-cookie', cookies);
+          if (cookies.length > 0) {
+            // 本地是 http，去掉 Secure 才能让后台登录 cookie 落到 localhost。
+            res.setHeader(
+              'set-cookie',
+              cookies.map((cookie) => cookie.replace(/;\s*secure/gi, '')),
+            );
+          }
           res.end(Buffer.from(await response.arrayBuffer()));
         } catch {
           res.statusCode = 502;
