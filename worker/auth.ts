@@ -474,7 +474,7 @@ export async function updateAdminAccount(
         new Date().toISOString(),
       ),
     ];
-    if (passwordChanged) {
+    if (passwordChanged || nextUsername !== user.username) {
       statements.push(
         env.DB.prepare(`
           DELETE FROM admin_sessions
