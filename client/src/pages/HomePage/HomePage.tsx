@@ -1212,7 +1212,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex - 2)}
             aria-label={`查看更早图片：${previousFar.title}`}
-            className="group absolute left-[7%] top-[23%] z-[8] hidden h-[55%] w-[13%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.16] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:block"
+            className="group hover-frame-off absolute left-[7%] top-[23%] z-[8] hidden h-[55%] w-[13%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.16] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:block"
           >
             <Image
               src={previousFar.src}
@@ -1234,7 +1234,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex - 1)}
             aria-label={`查看上一张：${previous.title}`}
-            className="group absolute left-[17.5%] top-[12%] z-10 hidden h-[76%] w-[18%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-35 transition-opacity duration-500 hover:opacity-50 md:block"
+            className="group hover-frame-off absolute left-[17.5%] top-[12%] z-10 hidden h-[76%] w-[18%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-35 transition-opacity duration-500 hover:opacity-50 md:block"
           >
             <Image
               src={previous.src}
@@ -1261,7 +1261,7 @@ const ImageShowcaseSection: React.FC = () => {
             onClick={openCurrent}
             aria-label={`查看图片信息：${current.title}`}
             className={cn(
-              'group absolute left-1/2 top-0 z-20 h-full w-full -translate-x-1/2 cursor-zoom-in overflow-hidden rounded-sm border border-foreground/15 bg-muted/30 transition-colors duration-500 hover:border-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
+              'group hover-frame-off absolute left-1/2 top-0 z-20 h-full w-full -translate-x-1/2 cursor-zoom-in overflow-hidden rounded-sm border border-foreground/15 bg-muted/30 transition-colors duration-500 hover:border-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-primary md:w-[38%]',
             )}
           >
             <Image
@@ -1306,7 +1306,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex + 1)}
             aria-label={`查看下一张：${next.title}`}
-            className="group absolute right-[17.5%] top-[12%] z-10 hidden h-[76%] w-[18%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-35 transition-opacity duration-500 hover:opacity-50 md:block"
+            className="group hover-frame-off absolute right-[17.5%] top-[12%] z-10 hidden h-[76%] w-[18%] overflow-hidden border border-foreground/10 bg-muted/30 opacity-35 transition-opacity duration-500 hover:opacity-50 md:block"
           >
             <Image
               src={next.src}
@@ -1332,7 +1332,7 @@ const ImageShowcaseSection: React.FC = () => {
             transition={motionTransition}
             onClick={() => goTo(activeIndex + 2)}
             aria-label={`查看更后图片：${nextFar.title}`}
-            className="group absolute right-[7%] top-[23%] z-[8] hidden h-[55%] w-[13%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.16] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:block"
+            className="group hover-frame-off absolute right-[7%] top-[23%] z-[8] hidden h-[55%] w-[13%] overflow-hidden border border-foreground/[0.06] bg-muted/20 opacity-[0.16] blur-[1.5px] transition-opacity duration-500 hover:opacity-[0.24] md:block"
           >
             <Image
               src={nextFar.src}
