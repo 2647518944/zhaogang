@@ -26,6 +26,9 @@ type MediaType = 'image' | 'video';
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+// 分片直传：原始文件逐片写入 R2，全程不转码、不压缩。
+const MAX_MULTIPART_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+const MULTIPART_CHUNK_BYTES = 16 * 1024 * 1024;
 
 function asObject(value: unknown): JsonObject {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -494,21 +497,29 @@ const OSS_VIDEO_TYPES: Record<string, string> = {
   'video/webm': 'webm',
 };
 
-function mediaUploadPolicy(contentType: string, size: number) {
+function mediaUploadPolicy(
+  contentType: string,
+  size: number,
+  maxVideoBytes = MAX_VIDEO_BYTES,
+) {
   const imageExtension = OSS_IMAGE_TYPES[contentType];
   const videoExtension = OSS_VIDEO_TYPES[contentType];
   if (!imageExtension && !videoExtension) {
     throw new HttpError(400, '不支持该文件格式');
   }
   const isImage = Boolean(imageExtension);
-  const maxSize = isImage ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+  const maxSize = isImage ? MAX_IMAGE_BYTES : maxVideoBytes;
   if (!Number.isFinite(size) || size <= 0) {
     throw new HttpError(400, '文件大小无效');
   }
   if (size > maxSize) {
     throw new HttpError(
       413,
-      isImage ? '图片不能超过 20MB' : '视频不能超过 100MB',
+      isImage
+        ? '图片不能超过 20MB'
+        : maxSize >= MAX_MULTIPART_VIDEO_BYTES
+          ? '视频不能超过 2GB'
+          : '视频不能超过 100MB',
     );
   }
   return {
@@ -744,6 +755,38 @@ async function adminApi(
     method === 'POST'
   ) {
     return proxyMediaUpload(request, env);
+  }
+
+  if (
+    pathname === '/api/admin/media/multipart/create' &&
+    method === 'POST'
+  ) {
+    return createMultipartMediaUpload(request, env);
+  }
+
+  const multipartPartMatch = pathname.match(
+    /^\/api\/admin\/media\/multipart\/part\/(.+)$/,
+  );
+  if (multipartPartMatch && method === 'PUT') {
+    return uploadMultipartMediaPart(
+      request,
+      env,
+      decodeURIComponent(multipartPartMatch[1]),
+    );
+  }
+
+  if (
+    pathname === '/api/admin/media/multipart/complete' &&
+    method === 'POST'
+  ) {
+    return completeMultipartMediaUpload(request, env);
+  }
+
+  if (
+    pathname === '/api/admin/media/multipart/abort' &&
+    method === 'POST'
+  ) {
+    return abortMultipartMediaUpload(request, env);
   }
 
   
@@ -1224,6 +1267,139 @@ async function proxyMediaUpload(
     },
     { status: 201 },
   );
+}
+
+async function createMultipartMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const contentType = requiredString(body, 'contentType', '文件类型', 100);
+  const size = optionalNumber(body, 'size');
+  if (size === undefined) {
+    throw new HttpError(400, '缺少文件大小');
+  }
+  if (!OSS_VIDEO_TYPES[contentType]) {
+    throw new HttpError(400, '分片上传仅支持视频文件');
+  }
+  const policy = mediaUploadPolicy(
+    contentType,
+    size,
+    MAX_MULTIPART_VIDEO_BYTES,
+  );
+  const key = createMediaObjectKey(env, policy.extension);
+  const upload = await env.MEDIA_BUCKET.createMultipartUpload(key, {
+    httpMetadata: { contentType },
+  });
+  return ok({
+    key,
+    uploadId: upload.uploadId,
+    chunkSize: MULTIPART_CHUNK_BYTES,
+    url: mediaUrl(env, key),
+    contentType,
+    size,
+  });
+}
+
+async function uploadMultipartMediaPart(
+  request: Request,
+  env: Env,
+  key: string,
+): Promise<Response> {
+  const normalizedKey = assertUploadKey(env, key);
+  const url = new URL(request.url);
+  const uploadId = url.searchParams.get('uploadId') ?? '';
+  const partNumber = Number(url.searchParams.get('partNumber'));
+  if (!uploadId) {
+    throw new HttpError(400, '缺少 uploadId');
+  }
+  if (
+    !Number.isInteger(partNumber) ||
+    partNumber < 1 ||
+    partNumber > 10000
+  ) {
+    throw new HttpError(400, '分片序号无效');
+  }
+  const body = await request.arrayBuffer();
+  if (body.byteLength === 0 || body.byteLength > MULTIPART_CHUNK_BYTES) {
+    throw new HttpError(400, '分片大小无效');
+  }
+  const upload = env.MEDIA_BUCKET.resumeMultipartUpload(
+    normalizedKey,
+    uploadId,
+  );
+  const part = await upload.uploadPart(partNumber, body);
+  return ok({ partNumber: part.partNumber, etag: part.etag });
+}
+
+async function completeMultipartMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const key = assertUploadKey(
+    env,
+    requiredString(body, 'key', '媒体路径', 500),
+  );
+  const uploadId = requiredString(body, 'uploadId', 'uploadId', 500);
+  const contentType = requiredString(body, 'contentType', '文件类型', 100);
+  const size = optionalNumber(body, 'size');
+  if (size === undefined) {
+    throw new HttpError(400, '缺少文件大小');
+  }
+  const policy = mediaUploadPolicy(
+    contentType,
+    size,
+    MAX_MULTIPART_VIDEO_BYTES,
+  );
+  const rawParts = Array.isArray(body.parts) ? body.parts : [];
+  const parts = rawParts.map((item) => {
+    const part = asObject(item);
+    return {
+      partNumber: Number(part.partNumber),
+      etag: String(part.etag ?? ''),
+    };
+  });
+  if (
+    !parts.length ||
+    parts.some(
+      (part) =>
+        !Number.isInteger(part.partNumber) ||
+        part.partNumber < 1 ||
+        !part.etag,
+    )
+  ) {
+    throw new HttpError(400, '分片信息无效');
+  }
+  const upload = env.MEDIA_BUCKET.resumeMultipartUpload(key, uploadId);
+  await upload.complete(parts);
+  const metadata = await getMediaMetadata(env, key);
+  if (
+    !metadata ||
+    metadata.size !== size ||
+    metadata.size > policy.maxSize
+  ) {
+    await deleteMediaObject(env, key).catch(() => undefined);
+    throw new HttpError(400, '文件大小校验失败');
+  }
+  return ok(
+    { key, url: mediaUrl(env, key), contentType, size },
+    { status: 201 },
+  );
+}
+
+async function abortMultipartMediaUpload(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson(request);
+  const key = assertUploadKey(
+    env,
+    requiredString(body, 'key', '媒体路径', 500),
+  );
+  const uploadId = requiredString(body, 'uploadId', 'uploadId', 500);
+  await env.MEDIA_BUCKET.resumeMultipartUpload(key, uploadId).abort();
+  return ok({ key });
 }
 
 export async function handleAdminApi(

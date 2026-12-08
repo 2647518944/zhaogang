@@ -4914,7 +4914,7 @@ const AdminPage: React.FC = () => {
                     </h2>
                     <p>
                       {uploadSection === 'video'
-                        ? '支持 MP4、MOV、WebM，单个视频不超过 100 MB；也可以直接拖拽到这里'
+                        ? '支持 MP4、MOV、WebM，单个视频不超过 2 GB，原画质原音质不压缩；也可以直接拖拽到这里'
                         : '支持 JPG、PNG、WebP、AVIF、GIF，单张图片不超过 20 MB；也可以直接拖拽到这里'}
                     </p>
                     <div className="mt-5 grid w-full max-w-md grid-cols-2 gap-2 sm:mt-8 sm:flex sm:flex-wrap sm:justify-center sm:gap-4">

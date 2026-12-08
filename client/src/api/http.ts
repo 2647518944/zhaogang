@@ -70,7 +70,11 @@ async function request<T>(
     ...options.headers,
   };
   let requestBody: BodyInit | undefined;
-  if (body instanceof FormData) {
+  if (
+    body instanceof FormData ||
+    body instanceof Blob ||
+    body instanceof ArrayBuffer
+  ) {
     requestBody = body;
   } else if (body !== undefined) {
     headers['content-type'] = 'application/json';
@@ -99,7 +103,11 @@ async function request<T>(
     throw new ApiHttpError(response.status, data, message);
   }
 
-  if (method !== 'GET' && path.startsWith('/api/admin/')) {
+  if (
+    method !== 'GET' &&
+    path.startsWith('/api/admin/') &&
+    !path.startsWith('/api/admin/media/multipart/part/')
+  ) {
     notifyPortfolioUpdated();
   }
 
@@ -112,6 +120,9 @@ export const apiClient = {
   },
   post<T = any>(path: string, body?: unknown, options?: RequestOptions) {
     return request<ApiEnvelope<T>>('POST', path, body, options);
+  },
+  put<T = any>(path: string, body?: unknown, options?: RequestOptions) {
+    return request<ApiEnvelope<T>>('PUT', path, body, options);
   },
   patch<T = any>(path: string, body?: unknown, options?: RequestOptions) {
     return request<ApiEnvelope<T>>('PATCH', path, body, options);

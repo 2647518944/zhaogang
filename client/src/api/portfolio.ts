@@ -209,9 +209,94 @@ async function uploadMediaViaWorker(
   return response.data.data;
 }
 
+/* 大视频分片直传：原始字节逐片写入存储，不转码、不压缩，保证原画质原音质。 */
+const MULTIPART_THRESHOLD_BYTES = 24 * 1024 * 1024;
+
+interface MultipartTicket {
+  key: string;
+  uploadId: string;
+  chunkSize: number;
+  url: string;
+  contentType: string;
+  size: number;
+}
+
+async function uploadMediaMultipart(
+  file: File,
+): Promise<MediaUploadResult> {
+  const created = await axiosForBackend.post<MultipartTicket>(
+    `${API_PREFIX}/admin/media/multipart/create`,
+    {
+      filename: file.name,
+      contentType: file.type,
+      size: file.size,
+    },
+  );
+  const ticket = created.data.data;
+  const chunkSize = ticket.chunkSize || 16 * 1024 * 1024;
+  const totalParts = Math.ceil(file.size / chunkSize);
+  const parts: { partNumber: number; etag: string }[] = [];
+  try {
+    for (let index = 0; index < totalParts; index += 1) {
+      const partNumber = index + 1;
+      const chunk = file.slice(
+        index * chunkSize,
+        Math.min(file.size, (index + 1) * chunkSize),
+      );
+      const partUrl = `${API_PREFIX}/admin/media/multipart/part/${encodeURIComponent(ticket.key)}?uploadId=${encodeURIComponent(ticket.uploadId)}&partNumber=${partNumber}`;
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const response = await axiosForBackend.put<{
+            partNumber: number;
+            etag: string;
+          }>(partUrl, chunk, {
+            headers: { 'content-type': 'application/octet-stream' },
+          });
+          parts.push(response.data.data);
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (lastError) {
+        throw lastError instanceof Error
+          ? lastError
+          : new Error(`分片 ${partNumber} 上传失败`);
+      }
+    }
+  } catch (error) {
+    await axiosForBackend
+      .post(`${API_PREFIX}/admin/media/multipart/abort`, {
+        key: ticket.key,
+        uploadId: ticket.uploadId,
+      })
+      .catch(() => undefined);
+    throw error;
+  }
+  const confirmed = await axiosForBackend.post<MediaUploadResult>(
+    `${API_PREFIX}/admin/media/multipart/complete`,
+    {
+      key: ticket.key,
+      uploadId: ticket.uploadId,
+      contentType: ticket.contentType,
+      size: ticket.size,
+      parts,
+    },
+  );
+  return confirmed.data.data;
+}
+
 export const uploadMedia = async (
   file: File,
 ): Promise<MediaUploadResult> => {
+  if (
+    file.type.startsWith('video/') &&
+    file.size > MULTIPART_THRESHOLD_BYTES
+  ) {
+    return uploadMediaMultipart(file);
+  }
   const signed = await axiosForBackend.post<MediaUploadTicket>(
     `${API_PREFIX}/admin/media/sign`,
     {
@@ -234,7 +319,7 @@ export const uploadMedia = async (
   }
   if (!upload.ok) {
     throw new Error(
-      `上传到阿里云 OSS 失败（HTTP ${upload.status}）`,
+      `媒体上传失败（HTTP ${upload.status}）`,
     );
   }
 
