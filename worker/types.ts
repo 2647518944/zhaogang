@@ -52,6 +52,7 @@ export interface R2UploadedPart {
 }
 
 export interface R2MultipartUpload {
+  uploadId: string;
   uploadPart(
     partNumber: number,
     value: ArrayBuffer | ArrayBufferView | ReadableStream | string,
