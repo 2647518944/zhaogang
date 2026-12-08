@@ -46,6 +46,21 @@ export interface R2ObjectBody extends R2Object {
   body: ReadableStream;
 }
 
+export interface R2UploadedPart {
+  partNumber: number;
+  etag: string;
+}
+
+export interface R2MultipartUpload {
+  uploadId: string;
+  uploadPart(
+    partNumber: number,
+    value: ArrayBuffer | ArrayBufferView | ReadableStream | string,
+  ): Promise<R2UploadedPart>;
+  complete(uploadedParts: R2UploadedPart[]): Promise<R2Object>;
+  abort(): Promise<void>;
+}
+
 export interface R2Bucket {
   get(
     key: string,
@@ -63,6 +78,11 @@ export interface R2Bucket {
     },
   ): Promise<R2Object>;
   delete(key: string): Promise<void>;
+  createMultipartUpload(
+    key: string,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<R2MultipartUpload>;
+  resumeMultipartUpload(key: string, uploadId: string): R2MultipartUpload;
 }
 
 export interface Env {
