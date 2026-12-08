@@ -9,6 +9,7 @@ import { Play, ChevronDown, ChevronUp } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { portfolio } from '@client/src/api';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
+import ArtworkGridSkeleton from '@client/src/components/ArtworkGridSkeleton';
 import VideoPreviewModal from '@client/src/components/VideoPreviewModal';
 import type { Artwork, Category } from '@shared/api.interface';
 
@@ -173,10 +174,7 @@ const VideosPage: React.FC = () => {
       </div>
 
       {loading && allArtworks.length === 0 ? (
-        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4">
-          <ShutterSpinner size={40} className="animate-spin text-primary" />
-          <p className="text-muted-foreground">加载中…</p>
-        </div>
+        <ArtworkGridSkeleton count={8} />
       ) : error ? (
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 text-center">
           <p className="text-muted-foreground">视频加载失败，请稍后重试</p>

@@ -2,10 +2,13 @@ import { useEffect, useState, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X, ChevronDown, Camera } from 'lucide-react';
+import { Menu, X, ChevronDown, Camera, Search } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
 import { publicAsset } from '@client/src/lib/public-asset';
 import SiteAuthDialog from '@client/src/components/SiteAuthDialog';
+import SiteCommandPalette, {
+  openSiteCommand,
+} from '@client/src/components/SiteCommandPalette';
 import ClientGalleryOverlay from '@client/src/components/ClientGalleryOverlay';
 import { useSiteAuth } from '@client/src/hooks/useSiteAuth';
 import { useIsMobile } from '@client/src/hooks/use-mobile';
@@ -13,6 +16,18 @@ import { useScrollReveal } from '@client/src/hooks/useScrollReveal';
 import brandLogo from '@client/src/assets/brand-logo.png';
 import * as portfolio from '@client/src/api/portfolio';
 import { UniversalLink } from '@client/src/components/UniversalLink';
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from '@client/src/components/ui/drawer';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,7 +71,6 @@ const Nav = () => {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const { user, logout } = useSiteAuth();
   const isMobile = useIsMobile();
-  const reducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
   const isHome = location.pathname === '/';
@@ -116,6 +130,18 @@ const Nav = () => {
         {/* Right actions */}
         {!isMobile ? (
           <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={openSiteCommand}
+              aria-label="打开搜索与快捷命令（Ctrl+K）"
+              title="搜索 / 快捷命令  ⌘K"
+              className="group flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-background/40 text-foreground/60 transition-colors hover:border-primary/60 hover:text-primary lg:w-auto lg:justify-start lg:gap-2 lg:pl-2.5 lg:pr-1.5"
+            >
+              <Search className="size-3.5" />
+              <kbd className="hidden rounded-[3px] border border-border/60 px-1 py-[1px] font-mono text-[10px] leading-none tracking-[0.06em] text-foreground/40 group-hover:border-primary/40 group-hover:text-primary/70 lg:inline">
+                ⌘K
+              </kbd>
+            </button>
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -203,17 +229,49 @@ const Nav = () => {
       </nav>
 
       {/* Mobile Drawer */}
-      <AnimatePresence>
-        {isMobile && mobileOpen && (
-          <motion.div
-            id="mobile-site-menu"
-            initial={{ opacity: 0, y: reducedMotion ? 0 : -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reducedMotion ? 0 : -10 }}
-            transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
-            className="mobile-site-menu overflow-y-auto overscroll-contain bg-background/95 backdrop-blur-md"
-          >
-            <ul className="grid grid-cols-2 gap-x-3 py-3">
+      <Drawer
+        open={isMobile && mobileOpen}
+        onOpenChange={setMobileOpen}
+        direction="right"
+        shouldScaleBackground={false}
+      >
+        <DrawerContent
+          id="mobile-site-menu"
+          className="w-[82vw] max-w-xs border-l border-border/70 bg-background/95 px-5 pb-4 pt-5 backdrop-blur-xl data-[vaul-drawer-direction=right]:sm:max-w-xs"
+        >
+          <DrawerTitle className="sr-only">站点导航</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            选择要浏览的页面
+          </DrawerDescription>
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[10px] tracking-[0.32em] text-muted-foreground">
+              MENU
+            </span>
+            <DrawerClose asChild>
+              <button
+                type="button"
+                aria-label="关闭菜单"
+                className="grid size-9 place-items-center rounded-sm border border-border text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+              >
+                <X size={16} />
+              </button>
+            </DrawerClose>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <ul className="grid grid-cols-2 gap-x-3 py-1">
+              <li className="col-span-2 pb-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    window.setTimeout(openSiteCommand, 200);
+                  }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-sm border border-border/70 bg-card/60 px-4 text-left text-sm tracking-[0.1em] text-foreground/70 transition-colors hover:border-primary hover:text-primary"
+                >
+                  <Search className="size-4 shrink-0" />
+                  <span>搜索 / 快速跳转</span>
+                </button>
+              </li>
               {primaryNavItems.map((item) => (
                 <li
                   key={item.label}
@@ -282,9 +340,10 @@ const Nav = () => {
                 )}
               </li>
             </ul>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </DrawerContent>
+      </Drawer>
+      <SiteCommandPalette />
       <SiteAuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}
@@ -638,6 +697,24 @@ const ChannelsQrIcon = ({ size = 20 }: { size?: number }) => (
 
 const Footer = () => {
   const [activeQr, setActiveQr] = useState<SocialQrKey | null>(null);
+  const qrCloseTimer = useRef<number | null>(null);
+  const canHover =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  const cancelQrClose = () => {
+    if (qrCloseTimer.current !== null) {
+      window.clearTimeout(qrCloseTimer.current);
+      qrCloseTimer.current = null;
+    }
+  };
+  const scheduleQrClose = () => {
+    cancelQrClose();
+    qrCloseTimer.current = window.setTimeout(() => {
+      setActiveQr(null);
+      qrCloseTimer.current = null;
+    }, 140);
+  };
   const { data: settings } = useQuery({
     queryKey: ['site-settings'],
     queryFn: portfolio.getSiteSettings,
@@ -770,42 +847,54 @@ const Footer = () => {
                 const Icon = item.icon;
                 const isActive = activeQr === item.key;
                 return (
-                  <div
+                  <Popover
                     key={item.key}
-                    className="relative"
-                    onMouseEnter={() => setActiveQr(item.key)}
-                    onMouseLeave={() => setActiveQr(null)}
+                    open={isActive}
+                    onOpenChange={(next) => setActiveQr(next ? item.key : null)}
                   >
-                    {isActive && (
-                      <div className="qr-popover absolute bottom-full left-1/2 z-50 mb-3 w-44 -translate-x-1/2 border border-border bg-white p-2 shadow-2xl md:w-52">
-                        <img
-                          src={item.image}
-                          alt={`${item.label}二维码`}
-                          className="block aspect-square h-auto w-full object-contain"
-                        />
-                        <span className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-border bg-white" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={`查看${item.label}二维码`}
-                      aria-expanded={isActive}
-                      onClick={() =>
-                        setActiveQr((current) =>
-                          current === item.key ? null : item.key,
-                        )
-                      }
-                      onFocus={() => setActiveQr(item.key)}
-                      className={cn(
-                        'flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-300',
-                        isActive
-                          ? 'border-primary/70 bg-primary/10 text-primary'
-                          : 'border-foreground/15 bg-background text-foreground/65 hover:border-primary/60 hover:text-primary',
-                      )}
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`查看${item.label}二维码`}
+                        onMouseEnter={() => {
+                          if (!canHover) return;
+                          cancelQrClose();
+                          setActiveQr(item.key);
+                        }}
+                        onMouseLeave={() => {
+                          if (!canHover) return;
+                          scheduleQrClose();
+                        }}
+                        className={cn(
+                          'flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-300',
+                          isActive
+                            ? 'border-primary/70 bg-primary/10 text-primary'
+                            : 'border-foreground/15 bg-background text-foreground/65 hover:border-primary/60 hover:text-primary',
+                        )}
+                      >
+                        <Icon size={19} />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      side="top"
+                      align="center"
+                      sideOffset={12}
+                      onOpenAutoFocus={(event) => event.preventDefault()}
+                      onMouseEnter={cancelQrClose}
+                      onMouseLeave={() => {
+                        if (!canHover) return;
+                        scheduleQrClose();
+                      }}
+                      className="qr-popover relative w-44 border border-border bg-white p-2 shadow-2xl md:w-52"
                     >
-                      <Icon size={19} />
-                    </button>
-                  </div>
+                      <img
+                        src={item.image}
+                        alt={`${item.label}二维码`}
+                        className="block aspect-square h-auto w-full object-contain"
+                      />
+                      <span className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-border bg-white" />
+                    </PopoverContent>
+                  </Popover>
                 );
               })}
             </div>

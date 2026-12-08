@@ -11,6 +11,7 @@ import { portfolio } from '@client/src/api';
 import { Image } from '@client/src/components/ui/image';
 import ImageLightbox from '@client/src/components/ImageLightbox';
 import ShutterSpinner from '@client/src/components/ui/shutter-spinner';
+import ArtworkGridSkeleton from '@client/src/components/ArtworkGridSkeleton';
 import type { Artwork, Category } from '@shared/api.interface';
 import type { LightboxImage } from '@client/src/components/ImageLightbox';
 
@@ -171,10 +172,7 @@ const PhotosPage: React.FC = () => {
       </div>
 
       {loading && allArtworks.length === 0 ? (
-        <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4">
-          <ShutterSpinner size={40} className="animate-spin text-primary" />
-          <p className="text-muted-foreground">加载中…</p>
-        </div>
+        <ArtworkGridSkeleton count={8} />
       ) : error ? (
         <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 text-center">
           <p className="text-muted-foreground">作品加载失败，请稍后重试</p>
