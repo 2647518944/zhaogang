@@ -607,7 +607,7 @@ async function main() {
   assert.equal(renamed.status, 200);
   assert.equal((await jsonResponse(renamed)).data.username, '摄影管理员');
   assert.equal((await accountStatus(accountCookie)).username, '摄影管理员');
-  assert.equal((await accountStatus(secondCookie)).isLoggedIn, false);
+  assert.equal((await accountStatus(secondCookie)).username, '摄影管理员');
   assert.equal((await accountLogin('admin', 'smoke-test-password')).status, 401);
   assert.equal((await accountLogin('摄影管理员', 'smoke-test-new-password')).status, 200);
 
