@@ -135,12 +135,9 @@ const Nav = () => {
               onClick={openSiteCommand}
               aria-label="打开搜索与快捷命令（Ctrl+K）"
               title="搜索 / 快捷命令  ⌘K"
-              className="group flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-background/40 text-foreground/60 transition-colors hover:border-primary/60 hover:text-primary lg:w-auto lg:justify-start lg:gap-2 lg:pl-2.5 lg:pr-1.5"
+              className="group flex size-8 items-center justify-center rounded-full border border-border/70 bg-background/40 text-foreground/60 transition-colors hover:border-primary/60 hover:text-primary"
             >
               <Search className="size-3.5" />
-              <kbd className="hidden rounded-[3px] border border-border/60 px-1 py-[1px] font-mono text-[10px] leading-none tracking-[0.06em] text-foreground/40 group-hover:border-primary/40 group-hover:text-primary/70 lg:inline">
-                ⌘K
-              </kbd>
             </button>
             {user ? (
               <DropdownMenu>
